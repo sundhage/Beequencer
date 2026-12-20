@@ -129,6 +129,13 @@ Opening a link loads the creation, but keeps whatever was open before as a backu
 **Restore my previous pattern** in the notice brings it back. Very large patterns
 make long links that some chat apps cut off; for those, Save JSON and send the file.
 
+On a phone the app opens in a **play view**: a big Play button, the honeycomb
+with its moving playheads, and the drum lights. Nothing can be edited there and
+nothing is saved on the phone; one finger pans, two fingers zoom. **Open editor**
+at the bottom switches to the full editor anyway. Add `?play` to the address to
+get the play view on a computer, or `?edit` to skip it on a phone. On an iPhone,
+sound plays even with the silent switch on (iOS 17 and newer).
+
 ## Run it
 
 The compiled engine (`web/engine/hexseq.wasm`) is included, so you only need a

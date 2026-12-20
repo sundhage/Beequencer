@@ -23,6 +23,14 @@ const LOOKAHEAD = 0.12;   // seconds rendered ahead
 const TICK_MS = 25;       // scheduler interval
 const STORAGE_KEY = 'hexseq.pattern.v1';
 
+// Play view: phones get a listen-only view (big Play button, the honeycomb
+// with its playheads, the drum lights; no editing). ?play forces it, ?edit
+// turns it off. In this view nothing is written to the phone's storage.
+const urlParams = new URLSearchParams(location.search);
+const PLAY_MODE = !urlParams.has('edit') && (urlParams.has('play') ||
+  (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600));
+if (PLAY_MODE) document.body.classList.add('playmode');
+
 const DURATIONS = [
   ['1/32', 120], ['1/16T', 160], ['1/16', 240], ['1/8T', 320], ['1/16.', 360],
   ['1/8', 480], ['1/4T', 640], ['1/8.', 720], ['1/4', 960], ['1/4.', 1440],
@@ -185,6 +193,7 @@ function loadDrums(d) {
 }
 
 function saveLocal() {
+  if (PLAY_MODE) return;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serialize())); } catch { /* storage unavailable */ }
 }
 
@@ -630,7 +639,7 @@ function fitView({ save = true } = {}) {
     x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
   }
   if (!state.cells.size) ({ x0, y0, x1, y1 } = area.box);
-  else { x0 -= HEX * 2.5; x1 += HEX * 2.5; y0 -= HEX * 2.5; y1 += HEX * 2.5; }
+  else { const m = HEX * (PLAY_MODE ? 1.3 : 2.5); x0 -= m; x1 += m; y0 -= m; y1 += m; }
   const { w, h } = svgSize();
   state.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(1.6, w / (x1 - x0), h / (y1 - y0)) };
   if (save) { updateViewBox(); saveViewSoon(); }
@@ -817,10 +826,45 @@ svg.addEventListener('wheel', e => {
     zoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
   }
 }, { passive: false });
-new ResizeObserver(() => updateViewBox()).observe(svg);
+// In the play view the honeycomb refits when the phone turns, until the
+// listener pans or zooms it by hand.
+let viewTouched = false;
+new ResizeObserver(() => {
+  if (PLAY_MODE && !viewTouched) fitView({ save: false });
+  updateViewBox();
+}).observe(svg);
+
+// Touch in the play view: one finger pans, two fingers pinch-zoom.
+if (PLAY_MODE) {
+  const touches = new Map();
+  const centre = () => {
+    const pts = [...touches.values()];
+    const x = pts.reduce((s, p) => s + p.x, 0) / pts.length, y = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+    const d = pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+    return { x, y, d };
+  };
+  svg.addEventListener('pointerdown', e => {
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!touches.has(e.pointerId)) return;
+    const before = centre();
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const after = centre();
+    state.view.cx -= (after.x - before.x) / state.view.zoom;
+    state.view.cy -= (after.y - before.y) / state.view.zoom;
+    if (before.d > 0 && after.d > 0) zoomAt(after.x, after.y, after.d / before.d);
+    else updateViewBox();
+    viewTouched = true;
+  });
+  const lift = e => touches.delete(e.pointerId);
+  svg.addEventListener('pointerup', lift);
+  svg.addEventListener('pointercancel', lift);
+}
 
 svg.addEventListener('pointerdown', e => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || PLAY_MODE) return;
   const [q, r] = hexAt(e);
   if (pasteState) { hoverHex = [q, r]; finishPaste(); return; }
   drag = {
@@ -1306,9 +1350,11 @@ function syncSettingsUI() {
   $('randSeed').checked = state.randomizeSeed;
   $('maxPh').value = state.maxPlayheads;
   $('merge').checked = state.merge;
+  $('playInfo').textContent = `${state.bpm} BPM`;
 }
 
 function onKey(e) {
+  if (PLAY_MODE && e.key !== ' ') return;
   const tag = e.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
     if (e.key === 'Escape') e.target.blur();
@@ -1388,6 +1434,8 @@ function ensureAudio() {
     });
     $('synthStart').hidden = true;
   }
+  // iPhone: play even when the ring/silent switch is on silent
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
   if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
   transport.audioOffset = audioCtx.currentTime - nowSec();
 }
@@ -1777,10 +1825,11 @@ function drumHit(note, now) {
 }
 
 function setDrumsMinimized(min) {
+  if (PLAY_MODE) min = true;
   $('drums').classList.toggle('minimized', min);
   $('dMin').textContent = min ? '▸' : '▾';
   $('dMin').title = min ? 'Expand the drum sequencer' : 'Minimize the drum sequencer';
-  try { localStorage.setItem(DRUMS_MIN_KEY, min ? '1' : '0'); } catch { /* ignore */ }
+  if (!PLAY_MODE) try { localStorage.setItem(DRUMS_MIN_KEY, min ? '1' : '0'); } catch { /* ignore */ }
 }
 
 function renderDrumLeds() {
@@ -1903,6 +1952,16 @@ async function openSharedFromUrl() {
     return false;
   }
   if (!data) return false;
+  if (PLAY_MODE) {
+    try { deserialize(data); } catch (err) { showToast(`Couldn't open the shared pattern: ${err.message}`); return false; }
+    syncSettingsUI();
+    syncDrumBar();
+    commit();
+    viewTouched = false;
+    fitView({ save: false });
+    updateViewBox();
+    return true;
+  }
   try { localStorage.setItem(BACKUP_KEY, JSON.stringify(serialize())); } catch { /* ignore */ }
   try {
     deserialize(data);
@@ -1947,6 +2006,16 @@ function bindShare() {
   });
 }
 
+function setupPlayView() {
+  fitView({ save: false });
+  updateViewBox();
+  // keep the current link (with the creation in it) when switching to the editor
+  $('editAnyway').addEventListener('click', e => {
+    e.preventDefault();
+    location.href = location.pathname + '?edit' + location.hash;
+  });
+}
+
 // Small debug hook for the browser console (and tests)
 window.beequencer = window.hexseq = {
   get audioCtx() { return audioCtx; }, get rack() { return rack; }, transport, state,
@@ -1965,6 +2034,7 @@ async function boot() {
   renderDrums();
   renderPanel();
   requestAnimationFrame(frame);
+  if (PLAY_MODE) setupPlayView();
   await openSharedFromUrl();
   try {
     engine = await loadEngine();

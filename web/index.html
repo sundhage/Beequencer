@@ -11,6 +11,7 @@
   <header class="bar">
     <div class="brand"><img src="img/bee.svg" alt="" class="bee"><span>Beequencer</span></div>
     <button id="play" class="primary" disabled>▶ Play</button>
+    <span id="playInfo" class="playinfo"></span>
     <label>BPM <input id="bpm" type="number" min="20" max="300" value="120"></label>
     <label>Seed <input id="seed" type="number" min="1" value="1234"></label>
     <label class="check"><input id="randSeed" type="checkbox"> new seed each play</label>
@@ -42,6 +43,7 @@
         <div class="gridhint hint">Right/middle-drag: pan · wheel: zoom · F: fit</div>
       </section>
 
+      <div class="playnote">Listen-only on phones · edit on a computer · <a id="editAnyway" href="?edit">Open editor</a></div>
       <section class="drums" id="drums">
         <div class="drumbar">
           <button id="dMin" class="dkeep dmin" title="Minimize / expand the drum sequencer">▾</button>
