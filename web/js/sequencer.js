@@ -3,6 +3,7 @@ import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE } from
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
 import * as H from './hexgrid.js';
 import { BEATS, beatSteps } from './beats.js';
+import { makeShareLink, readSharedPattern, clearShareFragment } from './share.js';
 import { SCALES, scaleById, noteFromDegree } from './scales.js';
 
 // ---------------------------------------------------------------------------
@@ -1853,6 +1854,99 @@ function setStatus(text) { $('status').textContent = text; }
 // ---------------------------------------------------------------------------
 // Boot
 
+// ---------------------------------------------------------------------------
+// Sharing by link
+
+const BACKUP_KEY = 'hexseq.pattern.backup';
+
+async function openShareDialog() {
+  try {
+    const link = await makeShareLink(serialize());
+    $('shareLink').value = link;
+    const kb = (link.length / 1024).toFixed(1);
+    $('shareInfo').textContent = link.length > 8000
+      ? `The link is long (${kb} KB of text). It works in browsers, but some chat apps cut long links; if so, use Save JSON and send the file.`
+      : `Link length: ${link.length} characters.`;
+    $('shareCopy').textContent = 'Copy';
+    $('shareDialog').showModal();
+    $('shareLink').select();
+  } catch (err) {
+    setStatus(`Couldn't make a share link: ${err.message}`);
+  }
+}
+
+async function copyShareLink() {
+  const link = $('shareLink').value;
+  try { await navigator.clipboard.writeText(link); }
+  catch { $('shareLink').select(); document.execCommand?.('copy'); }
+  $('shareCopy').textContent = 'Copied!';
+}
+
+function showToast(text, actionLabel, action) {
+  $('toastText').textContent = text;
+  $('toastAction').hidden = !actionLabel;
+  $('toastAction').textContent = actionLabel || '';
+  $('toastAction').onclick = () => { hideToast(); action?.(); };
+  $('toast').hidden = false;
+}
+function hideToast() { $('toast').hidden = true; }
+
+// Opens a shared pattern from the URL, if there is one. The pattern that was
+// open before is kept as a backup that one click restores.
+async function openSharedFromUrl() {
+  let data;
+  try {
+    data = await readSharedPattern();
+  } catch {
+    clearShareFragment();
+    showToast('This share link looks broken or incomplete, so nothing was loaded.');
+    return false;
+  }
+  if (!data) return false;
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify(serialize())); } catch { /* ignore */ }
+  try {
+    deserialize(data);
+  } catch (err) {
+    clearShareFragment();
+    showToast(`Couldn't open the shared pattern: ${err.message}`);
+    return false;
+  }
+  clearShareFragment();
+  syncSettingsUI();
+  syncDrumBar();
+  commit();
+  fitView();
+  showToast('Opened a shared creation.', 'Restore my previous pattern', restoreBackup);
+  return true;
+}
+
+function restoreBackup() {
+  try {
+    const raw = localStorage.getItem(BACKUP_KEY);
+    if (!raw) return;
+    if (transport.playing) stop();
+    deserialize(JSON.parse(raw));
+    syncSettingsUI();
+    syncDrumBar();
+    commit();
+    updateViewBox();
+    setStatus('Your previous pattern is back.');
+  } catch (err) {
+    setStatus(`Couldn't restore: ${err.message}`);
+  }
+}
+
+function bindShare() {
+  $('share').addEventListener('click', openShareDialog);
+  $('shareCopy').addEventListener('click', copyShareLink);
+  $('toastClose').addEventListener('click', hideToast);
+  // a share link pasted into the address bar while the app is open
+  window.addEventListener('hashchange', () => {
+    if (transport.playing) stop();
+    openSharedFromUrl();
+  });
+}
+
 // Small debug hook for the browser console (and tests)
 window.beequencer = window.hexseq = {
   get audioCtx() { return audioCtx; }, get rack() { return rack; }, transport, state,
@@ -1865,11 +1959,13 @@ async function boot() {
   bindPanel();
   bindDrums();
   bindTabs();
+  bindShare();
   renderGrid();
   updateViewBox();
   renderDrums();
   renderPanel();
   requestAnimationFrame(frame);
+  await openSharedFromUrl();
   try {
     engine = await loadEngine();
     engine.sync(state.cells.values(), state);

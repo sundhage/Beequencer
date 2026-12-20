@@ -17,6 +17,7 @@
     <label title="How many playheads each start cell's family (forks included) may have at once">Max playheads / start <input id="maxPh" type="number" min="1" max="64" value="8"></label>
     <label class="check" title="Playheads on the same channel that enter the same cell at the same time become one"><input id="merge" type="checkbox" checked> merge</label>
     <span class="spacer"></span>
+    <button id="share" title="Get a link to this creation">🔗 Share</button>
     <label>Output
       <select id="output">
         <option value="internal">Internal synth</option>
@@ -29,6 +30,11 @@
       <section class="gridwrap">
         <svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg>
         <div id="status" class="status">Loading engine…</div>
+        <div id="toast" class="toast" hidden>
+          <span id="toastText"></span>
+          <button id="toastAction"></button>
+          <button id="toastClose" class="x" title="Close">×</button>
+        </div>
         <div class="gridtools">
           <span id="zoomInfo" class="hint"></span>
           <button id="fitView" title="Zoom to the pattern (F)">Fit</button>
@@ -190,6 +196,19 @@
     </form>
     <p class="hint small">Replaces the drum steps and swing (undo with Ctrl+Z). Track sounds, levels and mutes stay as they are.</p>
     <div id="beatGrid" class="beatgrid"></div>
+  </dialog>
+
+  <dialog id="shareDialog" class="beatdialog sharedialog">
+    <form method="dialog" class="beathead">
+      <h2>Share your creation</h2>
+      <button value="cancel" class="x" title="Close (Esc)">×</button>
+    </form>
+    <p class="hint small">Anyone who opens this link gets this pattern, drums, tempo, synth sounds and effects. Everything is packed into the link itself; nothing is uploaded.</p>
+    <div class="row sharerow">
+      <input id="shareLink" type="text" readonly>
+      <button id="shareCopy" class="primary">Copy</button>
+    </div>
+    <p id="shareInfo" class="hint small"></p>
   </dialog>
 
   <script type="module" src="js/sequencer.js"></script>

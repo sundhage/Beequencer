@@ -118,6 +118,17 @@ cell.
 pattern file format keep the working name `hexseq`, so existing patterns and
 saved settings stay compatible.)
 
+## Sharing
+
+**🔗 Share** in the header gives a link to the current creation: cells, drums,
+tempo, all three synth sounds and the effects. The pattern is compressed into the
+part of the link after `#`, so nothing is uploaded and no server is needed; the
+link is the creation. Typical links are a few thousand characters.
+
+Opening a link loads the creation, but keeps whatever was open before as a backup:
+**Restore my previous pattern** in the notice brings it back. Very large patterns
+make long links that some chat apps cut off; for those, Save JSON and send the file.
+
 ## Run it
 
 The compiled engine (`web/engine/hexseq.wasm`) is included, so you only need a
