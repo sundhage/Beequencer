@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Beequencer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="img/bee.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><img src="img/bee.svg" alt="" class="bee"><span>Beequencer</span></div>
+    <button id="play" class="primary" disabled>▶ Play</button>
+    <label>BPM <input id="bpm" type="number" min="20" max="300" value="120"></label>
+    <label>Seed <input id="seed" type="number" min="1" value="1234"></label>
+    <label class="check"><input id="randSeed" type="checkbox"> new seed each play</label>
+    <label title="How many playheads each start cell's family (forks included) may have at once">Max playheads / start <input id="maxPh" type="number" min="1" max="64" value="8"></label>
+    <label class="check" title="Playheads on the same channel that enter the same cell at the same time become one"><input id="merge" type="checkbox" checked> merge</label>
+    <span class="spacer"></span>
+    <label>Output
+      <select id="output">
+        <option value="internal">Internal synth</option>
+      </select>
+    </label>
+  </header>
+
+  <main>
+    <div class="leftcol">
+      <section class="gridwrap">
+        <svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="status" class="status">Loading engine…</div>
+        <div class="gridtools">
+          <span id="zoomInfo" class="hint"></span>
+          <button id="fitView" title="Zoom to the pattern (F)">Fit</button>
+        </div>
+        <div class="gridhint hint">Right/middle-drag: pan · wheel: zoom · F: fit</div>
+      </section>
+
+      <section class="drums" id="drums">
+        <div class="drumbar">
+          <button id="dMin" class="dkeep dmin" title="Minimize / expand the drum sequencer">▾</button>
+          <span class="drumtitle dkeep">Drums</span>
+          <div id="drumMini" class="drummini">
+            <span id="dTime" class="dtime">–</span>
+            <div id="dLeds" class="dleds"></div>
+          </div>
+          <label class="check"><input id="dEnabled" type="checkbox"> on</label>
+          <label>Steps <select id="dSteps"><option>8</option><option>16</option><option>32</option></select></label>
+          <label>Swing <input id="dSwing" type="range" min="0" max="100"><output id="oSwing"></output></label>
+          <label>Ch <input id="dChannel" type="number" min="1" max="16"></label>
+          <span class="spacer"></span>
+          <span class="hint">Shift+click: accent · drag to paint</span>
+          <button id="dBeats" title="Choose a basic beat">Beats…</button>
+          <button id="dClear" class="danger">Clear</button>
+        </div>
+        <div id="drumGrid" class="drumgrid"></div>
+      </section>
+    </div>
+
+    <aside class="panel">
+      <nav class="tabs">
+        <button class="tab active" data-tab="cell">Cell</button>
+        <button class="tab" data-tab="synth">Synth</button>
+      </nav>
+
+      <div class="pane" data-pane="synth" hidden>
+        <div id="synthOutNote" class="hint multi" hidden>
+          Output is not set to the internal synth, so the sequencer isn't playing it.
+          <button id="useInternal">Use internal synth</button>
+        </div>
+        <div id="synthStart">
+          <p class="hint">The internal synth starts with the audio, on the first Play or note preview.</p>
+          <button id="startSynth" class="primary">Start audio</button>
+        </div>
+        <div id="synthUI" class="synthpanel"></div>
+      </div>
+
+      <div class="pane" data-pane="cell">
+      <div id="noSel" class="hint">
+        <p><b>Click an empty hex</b> to create a cell. A new cell next to the selected one gets an exit from it automatically, so you can draw chains.</p>
+        <p><b>Shift+click</b> a neighbour to toggle an exit from the selected cell.</p>
+        <p><b>Drag from a cell to a neighbour</b> to add an exit (or remove it if it's there; an empty neighbour gets a new cell). <b>Drag</b> on empty space to select several cells, <b>Ctrl+click</b> to add or remove one. <b>Alt+drag</b> a cell (or drag a selection, or drag further than one cell) to move, <b>Ctrl+drag</b> to copy.</p>
+        <p><b>Pitch:</b> the start cell sets the root and scale. Other cells move by scale steps from the previous note (in a pentatonic scale +5 is an octave). A cell can instead play a static note or change the key.</p>
+        <p>Keys: <kbd>↑</kbd>/<kbd>↓</kbd> pitch step (±5 with Shift; static notes ±12), <kbd>R</kbd> rest, <kbd>H</kbd> hold, <kbd>S</kbd> start cell, <kbd>Del</kbd> delete, <kbd>Ctrl+C</kbd>/<kbd>X</kbd>/<kbd>V</kbd> copy/cut/paste, <kbd>Ctrl+Z</kbd>/<kbd>Y</kbd> undo/redo, <kbd>Ctrl+A</kbd> select all, <kbd>Space</kbd> play/stop, <kbd>Esc</kbd> deselect.</p>
+      </div>
+
+      <div id="editor" hidden>
+        <p id="multiInfo" class="hint multi" hidden></p>
+        <div class="row head">
+          <h2 id="cellTitle">Cell</h2>
+          <label class="check"><input id="fStart" type="checkbox"> start</label>
+          <button id="fDelete" class="danger">Delete</button>
+        </div>
+
+        <fieldset>
+          <legend>Pitch</legend>
+          <div class="row">
+            <label class="check"><input type="radio" name="pitch" value="rel"> relative</label>
+            <label class="check"><input type="radio" name="pitch" value="abs"> static note</label>
+            <label class="check"><input type="radio" name="pitch" value="rest"> rest</label>
+            <label class="check" title="No new note and no note-off: the previous note keeps sounding; parameter changes still apply"><input type="radio" name="pitch" value="hold"> hold</label>
+          </div>
+          <p id="holdHint" class="hint small">Keeps the previous note sounding through this cell (no note-off), whatever that note's gate. Parameter changes here still apply; this cell's gate decides when the note ends.</p>
+          <div class="row" id="relRow">
+            <button id="stepDown" class="step">−</button>
+            <input id="fStep" type="number" min="-24" max="24">
+            <button id="stepUp" class="step">+</button>
+            <span class="hint">scale steps from the previous note</span>
+          </div>
+          <div class="row" id="absRow">
+            <input id="fNote" type="number" min="0" max="127">
+            <span id="fNoteName" class="notename"></span>
+            <span class="hint">relative steps continue from here</span>
+          </div>
+          <div class="row">
+            <label class="grow">Velocity <input id="fVel" type="range" min="1" max="127"><output id="oVel"></output></label>
+          </div>
+          <div class="row">
+            <label class="grow">Gate <input id="fGate" type="range" min="1" max="100"><output id="oGate"></output></label>
+          </div>
+          <div class="row">
+            <label>Duration <select id="fDur"></select></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Key</legend>
+          <div class="row" id="setScaleRow">
+            <label class="check"><input id="fSetScale" type="checkbox"> change key here</label>
+          </div>
+          <div class="row" id="keyRow">
+            <label>Root <select id="fRootPc"></select></label>
+            <select id="fRootOct" title="Octave"></select>
+            <select id="fScale" title="Scale"></select>
+          </div>
+          <p id="keyHint" class="hint small"></p>
+          <div class="row" id="chanRow">
+            <label>Synth / channel <select id="fChannel">
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+            </select></label>
+            <span class="hint">everything started here plays on this channel</span>
+          </div>
+          <div class="row" id="lifeRow">
+            <label>Lifetime <input id="fLife" type="number" min="0" max="9999" placeholder="∞"></label>
+            <span class="hint">steps, then everything started here stops</span>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Exits</legend>
+          <div class="row modes">
+            <label class="check"><input type="radio" name="mode" value="random"> random</label>
+            <label class="check"><input type="radio" name="mode" value="cycle"> cycle</label>
+            <label class="check"><input type="radio" name="mode" value="fork"> fork</label>
+          </div>
+          <div class="exitpad" id="exitPad"></div>
+          <div id="weights" class="weights"></div>
+          <div id="cycleBox" hidden>
+            <div id="cycleList" class="cyclelist"></div>
+            <p class="hint small">Top to bottom: each exit is taken ×N times in a row, then the next one; after the last it starts over.</p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Parameter changes</legend>
+          <div id="params"></div>
+          <button id="addParam">+ Add</button>
+        </fieldset>
+      </div>
+
+      <fieldset class="file">
+        <legend>Pattern</legend>
+        <div class="row">
+          <button id="save">Save JSON</button>
+          <button id="load">Load JSON</button>
+          <input id="loadFile" type="file" accept=".json,application/json" hidden>
+          <button id="demo">Demo</button>
+          <button id="clear" class="danger">Clear</button>
+        </div>
+      </fieldset>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="beatDialog" class="beatdialog">
+    <form method="dialog" class="beathead">
+      <h2>Choose a beat</h2>
+      <label class="check"><input id="beatTempo" type="checkbox"> also set the tempo</label>
+      <button value="cancel" class="x" title="Close (Esc)">×</button>
+    </form>
+    <p class="hint small">Replaces the drum steps and swing (undo with Ctrl+Z). Track sounds, levels and mutes stay as they are.</p>
+    <div id="beatGrid" class="beatgrid"></div>
+  </dialog>
+
+  <script type="module" src="js/sequencer.js"></script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+# Beequencer
+
+A step sequencer where each step is a hexagonal cell. A cell holds an optional
+note (or a rest), velocity, gate, duration, up to four parameter changes (MIDI CC
+or pitch bend, set or ramped) and exits to any of its six neighbours. Playheads
+start on start cells and walk the exits. A cell with no exits ends its playhead,
+otherwise the pattern loops.
+
+## Pitch
+
+- A **start cell** defines the **root note and scale** (for example A3 minor
+  pentatonic). These are applied only when a playhead starts there; passing the
+  start cell again later in a loop does not reset anything.
+- Every playhead carries a key (root + scale) and its current position in it.
+  Forked playheads inherit both.
+- A **relative** cell (the default) moves ±N **scale steps from the previous
+  note**. In a 5-note scale +5 is an octave, in a 7-note scale +7. Loops whose
+  steps add up to 0 repeat exactly; others climb or fall. Notes fold back by
+  octaves at the edges of the MIDI range.
+- A **static note** cell plays an exact note. Later relative steps continue from
+  it, snapped down into the scale if it isn't in it.
+- A **rest** plays nothing and doesn't move the position.
+- A **hold** (`⌒` on the grid, key `H`) plays no new note and sends no note-off:
+  the previous note keeps sounding through it, whatever that note's gate.
+  Parameter changes (CC, pitch bend, ramps) on the hold cell still apply, so you
+  can bend or sweep a long note. The hold's gate decides when the note ends;
+  several holds in a row make one long note. A hold after a rest is silent.
+  Stop, lifetime and merges end a held note properly.
+- **Change key here** (explicit, on non-start cells) sets a new root (pitch
+  class) and scale. The current pitch stays the reference, so the next steps
+  continue from where the melody is, in the new key.
+- A start cell can have a **lifetime** in steps (empty = unlimited). Each cell
+  entered counts as one step, starting with the start cell itself. With 20, steps
+  1–20 play; when step 21 would begin, every playhead that came from that start
+  cell (forks included, they share the count) ends, and notes still sounding are
+  cut. Other start cells are unaffected. The grid shows it as `↓20`.
+- While playing, a badge on each playhead shows the note it actually played, and
+  for playheads with a lifetime, how many steps are left.
+- Patterns saved before this change load as static notes, so they sound the
+  same as before.
+
+## Drums
+
+A plain step sequencer under the hex grid, on the same clock, so you can feel
+the pulse. Seven tracks (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash)
+× 8/16/32 steps of 1/16.
+
+- Click a step to turn it on or off; Shift+click for an accent; drag to paint.
+  Click a track name to hear it.
+- Per track: mute (M) and level. For the pattern: swing (delays every second
+  16th by up to half a step), steps, MIDI channel.
+- **Beats…** opens a popup with basic beats (House, Techno, Trance, Disco, UK
+  Garage, Breakbeat, Electro, Drum & Bass, Hip-hop, Trap, Reggaeton, Funk, Rock,
+  Empty), each with a preview and a suggested tempo. Choosing one replaces the
+  drum steps and swing (undoable); tick *also set the tempo* to use its BPM.
+  **Clear** empties the pattern.
+- **▾ / ▸** minimizes the drum sequencer to one row that shows the playback
+  position (bar.beat.sixteenth and minutes:seconds) and a light per track that
+  flashes on every hit. The minimized row can't be edited; expand it to make
+  changes. The setting is remembered. In the full view, track names flash on
+  hits too.
+- The drums are rendered by the C++ engine and sent as MIDI on channel 10 with
+  GM notes (36 kick, 38 snare, 39 clap, 42/46 hats, 37 perc, 49 crash), so they
+  can drive any drum machine. Don't put the melodic channel on 10 as well.
+- The test synth plays channel 10 as a synthesized drum kit (closed hat chokes
+  the open hat), with pads that light up on each hit and a kit volume.
+- Drums play even without start cells, and while they have steps the transport
+  doesn't stop by itself. Drum edits are saved with the pattern and are undoable.
+
+## Channels and synths
+
+- Each **start cell** has a **synth / channel** (1–3). Everything started from it
+  (forked playheads included) plays on that MIDI channel. The start cell shows it
+  as `▶2 …`, and playheads are drawn in that synth's colour.
+- The internal synth is a rack of **three synths** on channels 1–3, plus the drum
+  kit on channel 10. The Synth tab has a **Synth 1 | 2 | 3** selector; the live
+  meters, sound sliders and keyboard follow the selected synth, and each synth
+  has its own activity light. They start as a lead, a bass and a pad.
+- **Save JSON** includes all synth settings (all three synths and the kit
+  volume), and so does the browser autosave. Loading a pattern restores them.
+- With Output on *Synth tab*, the sequencer sends its synth settings to the synth
+  page, so both sound the same. With a MIDI output, channels 1–3 go out as is.
+- Old patterns: start cells get the old global channel (if it was 1–3).
+- Synth settings are not part of undo.
+
+## Exits
+
+When a cell has several exits, its exit mode decides what happens:
+
+| Mode   | Behaviour |
+| ------ | --------- |
+| random | picks one exit, weighted per exit, deterministic per seed |
+| cycle  | takes the exits in turn, in an order you choose, each ×N times in a row |
+| fork   | follows all exits; the new playheads wait for the cell's duration, like the original |
+
+**Cycle order and repeats.** In cycle mode the Exits panel lists the cell's
+exits top to bottom with a **×N** count each. The playhead takes the first exit
+N times in a row, then the next one, and after the last it starts over. Reorder
+with ▲/▼. Example: a loop that should play 4 times before the music moves on:
+give the cell where the loop starts the loop exit first ×4 and the other exit
+second ×1. The grid shows the order and counts next to the arrows (`1×4`, `2`).
+New exits are added at the end; the default (direction order, ×1) is the old
+behaviour. The count belongs to the cell and is shared by every playhead that
+passes it; it restarts on Play.
+
+Every playhead is monophonic. **Max playheads / start** caps forking per start
+cell: each start cell's family of playheads (forks included) may have that many
+at once, so a fork-heavy sequence can't starve another one (the engine has a
+pool of 64 in total). With **merge** on,
+playheads on the same channel that enter the same cell on the same tick become
+one. Playheads on different channels never merge: every note keeps the channel
+of the start cell it came from, also when its path runs through another start
+cell.
+
+(The project folder, the engine file `hexseq.wasm`, the C++ namespace and the
+pattern file format keep the working name `hexseq`, so existing patterns and
+saved settings stay compatible.)
+
+## Run it
+
+The compiled engine (`web/engine/hexseq.wasm`) is included, so you only need a
+local web server (browsers won't load WASM or modules from `file://`):
+
+```
+node serve.mjs          # http://localhost:8000
+# or: cd web && python -m http.server 8000
+```
+
+Open `http://localhost:8000` in **Chrome or Edge**. Web MIDI doesn't work in Safari;
+the built-in synth still does.
+
+### Output options
+
+- **Internal synth** (default): the built-in synths and drum kit, set up in the
+  Synth tab.
+- **MIDI: …**: any Web MIDI output, such as a hardware synth or a DAW through a
+  virtual port. On Windows that means [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html);
+  on macOS, the IAC bus. Note that Windows MIDI ports are usually exclusive to
+  one app at a time.
+
+### Synth tab
+
+The sequencer's side panel has **Cell | Synth** tabs. The Synth tab holds the
+controls of the internal synths (the ones that play when Output is *Internal
+synth*): a Synth 1–3 selector, live meters, sound sliders, an on-screen keyboard,
+drum pads and a MIDI log. You can tweak the sound while the pattern plays. If
+Output points elsewhere, the tab says so and offers to switch back. **Reset
+sound** restores the selected synth's default sound.
+
+### The synths
+
+Each of the three synths has:
+
+- **Oscillators:** osc 1 and osc 2 with their own waveform, osc 2 pitch
+  (±24 semitones), detune, a 1↔2 mix, overall level, a sub oscillator (square,
+  one octave down) and noise.
+- **Filter:** low-, high- or band-pass, cutoff, resonance, its own ADSR
+  envelope (with amount), key tracking and velocity.
+- **Amp envelope:** ADSR plus velocity sensitivity.
+- **LFO:** shape and rate, always-on vibrato, mod-wheel vibrato, filter
+  modulation and tremolo.
+- **Voice:** glide (portamento), drive, pitch-bend range.
+- **Output:** level, pan, reverb send, delay send.
+
+Sliders for frequencies and times are logarithmic; double-click a slider to
+reset it to its default.
+
+**Presets:** each synth has a preset menu with 18 factory presets (leads,
+plucks, keys, bell, organ, brass, basses, pads, a noise sweep). Changing a
+parameter marks the preset as "(edited)". **Save…** stores the current sound as
+your own preset (kept in the browser, available to all three synths);
+**Delete** removes one of your own presets. The rack starts with Saw Lead, Acid
+Bass and Soft Pad.
+
+**Effects** (shared by all synths and the drums): a reverb (size, damping,
+return), a tempo-synced delay (1/16 to 1/2, dotted and triplet values,
+feedback, tone, return, ping-pong) and a master volume with a limiter. The drum
+kit has its own reverb and delay sends.
+
+Everything (all three synths with their preset names, drum sends and effects)
+is saved with the pattern. Patterns from before these features load with
+neutral values (no sends, no new modulation), so they sound as they did.
+
+**MIDI the synths respond to:** velocity (loudness and filter brightness),
+**CC1 mod wheel** (vibrato), **pitch bend** (range adjustable), CC74
+brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
+1–3, channel 10 the drum kit.
+
+## Editing
+
+- **The grid is practically endless.** The area you see and can pan around is
+  the pattern's hex-shaped outline plus 4 empty cells around it; building near
+  the edge grows it, deleting cells shrinks it. Moving or pasting cells beyond
+  the area works too, and the area follows.
+- **Pan** with right- or middle-drag (or two-finger sideways scroll), **zoom**
+  with the mouse wheel (or pinch). Panning stops at the area's edges; zooming
+  out stops when the whole area fits. **Fit** (or `F`) zooms to the pattern.
+- The view (pan and zoom) is saved with the pattern.
+- A playhead outside the view is shown as an arrow at the edge, in its synth's
+  colour.
+- Limits: coordinates up to ±30000 and at most 4096 cells.
+
+- Click an empty hex to create a cell. If a cell is selected and the new one is
+  next to it, an exit from the selected cell is added automatically, so you can
+  draw chains.
+- **Shift+click** a neighbour to toggle an exit from the selected cell.
+- **Selecting several cells:** drag on empty space to draw a selection box
+  (hold Ctrl or Shift to add to the selection). Ctrl+click adds or removes a
+  single cell. `Ctrl+A` selects all.
+- **Drawing exits:** drag from a cell to a neighbour to add an exit; if the exit
+  is already there, it's removed. A green arrow previews adding, a red one
+  removing. Dragging to an empty neighbour creates a new cell there with an
+  exit to it (and selects it, so you can keep drawing).
+- **Moving:** **Alt+drag** a cell, drag a cell further than one step, or drag a
+  multi-cell selection. **Ctrl+drag** copies instead. A red ghost means the drop
+  would overlap other cells or leave the grid, and nothing changes.
+- **Copy/paste:** `Ctrl+C` / `Ctrl+X`, then `Ctrl+V` and click where the group
+  should go. `Esc` cancels. Copied cells are also put on the system clipboard as
+  JSON, so you can paste them into another tab.
+- Exits are stored as directions, so a moved or copied group keeps its internal
+  connections. Exits from other cells into the old position stay, dimmed.
+- With several cells selected, the panel edits the outlined (primary) cell;
+  `↑`/`↓`, `R` and `Del` act on all selected cells.
+- Previews while editing play only for start cells and static notes. A relative
+  cell's pitch depends on the path leading to it.
+- `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) undo/redo all cell edits.
+- Other keys: `↑`/`↓` pitch (scale steps; Shift = ±5; static notes ±1/±12),
+  `R` rest, `S` start cell, `Del` delete, `Space` play/stop, `Esc` deselect.
+- Double-click a parameter slider to reset it.
+- Patterns autosave to the browser; **Save JSON / Load JSON** for files.
+- Note names use 60 = C4.
+
+## Layout
+
+```
+engine/include/hexseq/engine.h   engine API (plain C++17, no deps, no allocation; sparse hash-table grid)
+engine/src/engine.cpp            engine implementation
+engine/src/wasm_api.cpp          flat C API exported to WebAssembly
+tests/engine_tests.cpp           native tests
+web/                             the app (index.html), JS, CSS, images, wasm
+serve.mjs                        zero-dependency static server
+```
+
+### Engine model
+
+Time is in ticks (960 PPQ). The host calls `render(toTick)` with a lookahead
+window and gets back time-ordered events: MIDI messages, plus *enter* and *end*
+events for drawing playheads. The browser maps ticks to `performance.now()` time
+and schedules about 120 ms ahead. A JUCE wrapper would map ticks to sample
+offsets inside `processBlock` instead.
+
+The UI re-sends the whole grid on every edit, also during playback. Cycle
+counters survive that, and a playhead heading for a deleted cell ends.
+
+For a plugin later, editing should happen on a copy that is swapped into the
+audio thread as a snapshot. The engine already uses fixed buffers only.
+
+## Build
+
+Native tests (CMake, any compiler):
+
+```
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release
+```
+
+WebAssembly. This uses plain clang with `wasm-ld`; Emscripten isn't needed because
+the engine uses no libc:
+
+- Windows: `winget install LLVM.LLVM`, then `build-wasm.bat`
+- macOS: `brew install llvm lld`, then
+  `CXX=$(brew --prefix llvm)/bin/clang++ ./build-wasm.sh` (Apple's clang has no `wasm-ld`)
