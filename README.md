@@ -1,5 +1,7 @@
 # Beequencer
 
+**Try it:** https://sundhage.github.io/Beequencer/ (Chrome or Edge recommended)
+
 A step sequencer where each step is a hexagonal cell. A cell holds an optional
 note (or a rest), velocity, gate, duration, up to four parameter changes (MIDI CC
 or pitch bend, set or ramped) and exits to any of its six neighbours. Playheads
@@ -271,3 +273,11 @@ the engine uses no libc:
 - Windows: `winget install LLVM.LLVM`, then `build-wasm.bat`
 - macOS: `brew install llvm lld`, then
   `CXX=$(brew --prefix llvm)/bin/clang++ ./build-wasm.sh` (Apple's clang has no `wasm-ld`)
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+The site is published by GitHub Actions (`.github/workflows/pages.yml`): every
+push to `main` runs the engine tests, rebuilds `web/engine/hexseq.wasm` with
+clang and deploys `web/` to GitHub Pages.
