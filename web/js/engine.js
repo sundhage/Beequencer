@@ -47,8 +47,10 @@ export class Engine {
       const pitchMode = c.hold ? 3 : c.rest ? 2 : (c.pitch === 'abs' ? 1 : 0);
       ex.hs_set_cell(c.q, c.r, pitchMode, pitchMode === 1 ? c.note : c.step,
         c.vel, c.gate, c.dur, MODE_INDEX[c.mode] ?? 1, mask, c.start ? 1 : 0);
+      ex.hs_set_vel_step(c.q, c.r, c.velRel ? 1 : 0, c.velStep | 0);
       ex.hs_set_scale(c.q, c.r, c.setScale ? 1 : 0, c.root, scaleIndex(c.scale));
-      ex.hs_set_lifetime(c.q, c.r, c.start ? (c.life | 0) : 0);
+      // start cells: lifetime of what starts there; other cells may set a new one for passing playheads
+      ex.hs_set_lifetime(c.q, c.r, !c.start && c.setLife ? 1 : 0, c.start || c.setLife ? (c.life | 0) : 0);
       ex.hs_set_cell_channel(c.q, c.r, (c.channel || 1) - 1);
       c.weights.forEach((w, d) => ex.hs_set_weight(c.q, c.r, d, w));
       // cycle mode: order (3 bits per slot, 7 = unused) and repeats
@@ -58,7 +60,7 @@ export class Engine {
       ex.hs_set_cycle_order(c.q, c.r, packed);
       (c.repeats || []).forEach((n, d) => ex.hs_set_repeat(c.q, c.r, d, n | 0));
       for (const p of c.params.slice(0, this.maxParams)) {
-        ex.hs_add_param(c.q, c.r, p.type === 'pb' ? 1 : 0, p.cc, p.value, p.ramp ? 1 : 0);
+        ex.hs_add_param(c.q, c.r, p.type === 'pb' ? 1 : 0, p.cc, p.value, p.ramp ? 1 : 0, p.rel ? 1 : 0);
       }
     }
     ex.hs_set_max_playheads(settings.maxPlayheads);

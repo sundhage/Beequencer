@@ -122,6 +122,7 @@
           </div>
           <div class="row">
             <label class="grow">Velocity <input id="fVel" type="range" min="1" max="127"><output id="oVel"></output></label>
+            <label class="check" title="Change the velocity of the playhead's previous note (+/−) instead of setting it"><input id="fVelRel" type="checkbox"> relative</label>
           </div>
           <div class="row">
             <label class="grow">Gate <input id="fGate" type="range" min="1" max="100"><output id="oGate"></output></label>
@@ -149,8 +150,9 @@
             <span class="hint">everything started here plays on this channel</span>
           </div>
           <div class="row" id="lifeRow">
+            <label class="check" id="fSetLifeLab" title="Give the playhead passing this cell a new lifetime (longer, shorter or forever)"><input id="fSetLife" type="checkbox"> set</label>
             <label>Lifetime <input id="fLife" type="number" min="0" max="9999" placeholder="∞"></label>
-            <span class="hint">steps, then everything started here stops</span>
+            <span class="hint" id="lifeHint"></span>
           </div>
         </fieldset>
 

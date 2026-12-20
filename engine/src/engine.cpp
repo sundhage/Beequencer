@@ -10,6 +10,8 @@ namespace {
 enum Prio : int { kPrioNoteOff = 0, kPrioParam = 1, kPrioEnd = 2, kPrioEnter = 3, kPrioNoteOn = 4 };
 
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+constexpr int kDefaultVelocity = 100; // a playhead's velocity before its first note
+
 
 inline bool queuedLess(int32_t t1, int p1, uint32_t s1, int32_t t2, int p2, uint32_t s2)
 {
@@ -154,7 +156,8 @@ bool Engine::setCell(int q, int r, const Cell& cell)
     c.staticNote = (uint8_t) clampi(c.staticNote, 0, 127);
     c.root = (uint8_t) clampi(c.root, 0, 127);
     if (c.scale >= kNumScales) c.scale = 0;
-    if (!c.isStart) c.lifetime = 0;
+    if (c.isStart) c.setsLifetime = false;
+    else if (!c.setsLifetime) c.lifetime = 0;
     if (c.midiChannel > 15) c.midiChannel = 0;
     c.velocity = (uint8_t) clampi(c.velocity, 1, 127);
     c.gatePct = (uint8_t) clampi(c.gatePct, 1, 100);
@@ -266,6 +269,7 @@ int Engine::spawn(int q, int r, int32_t tick, const Playhead* parent)
             p.lifetime = parent ? parent->lifetime : 0;
             p.channel = parent ? parent->channel : channel_;
             p.heldNote = -1; // a forked copy never owns its parent's sounding note
+            p.velocity = parent ? parent->velocity : kDefaultVelocity;
             if (!parent) {
                 const Cell* c = cellAt(q, r);
                 p.lifetime = (c && c->isStart) ? c->lifetime : 0;
@@ -318,7 +322,8 @@ void Engine::emitParam(const Param& prm, int32_t tick, int32_t dur, int32_t line
 {
     const bool isBend = prm.type == ParamType::PitchBend;
     int& current = isBend ? pitchBend_[ch] : ccValue_[ch][prm.cc & 0x7F];
-    const int target = isBend ? clampi(prm.value, -8192, 8191) : clampi(prm.value, 0, 127);
+    const int wanted = prm.relative ? current + prm.value : prm.value;
+    const int target = isBend ? clampi(wanted, -8192, 8191) : clampi(wanted, 0, 127);
 
     if (!prm.ramp || dur < 2 * kRampStepTicks) {
         pushMidiParam(prm, tick, target, lineage, ch);
@@ -442,7 +447,8 @@ void Engine::scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, bool
     if (gate < 1) gate = 1;
     if (note >= 0) {
         releaseHeld(p, t);
-        enqueue(t, kPrioNoteOn, kEventMidi, 0x90 | p.channel, note, c.velocity, 0, p.lineage);
+        p.velocity = c.velRelative ? clampi(p.velocity + c.velStep, 1, 127) : c.velocity;
+        enqueue(t, kPrioNoteOn, kEventMidi, 0x90 | p.channel, note, p.velocity, 0, p.lineage);
         if (nextIsHold) p.heldNote = note;
         else enqueue(t + gate, kPrioNoteOff, kEventMidi, 0x80 | p.channel, note, 0, 0, p.lineage);
     } else if (c.pitchMode == PitchMode::Hold) {
@@ -496,6 +502,15 @@ void Engine::advance(Playhead& p)
     }
 
     ++p.steps;
+
+    // A cell that sets a new lifetime for the playhead passing it. The playhead
+    // leaves its old family, so it doesn't take the others with it when it runs
+    // out (nor go on with them); forks it makes from here follow it.
+    if (c->setsLifetime) {
+        p.lifetime = c->lifetime > 0 ? p.steps - 1 + c->lifetime : 0;
+        p.lineage = nextPlayheadId_++;
+    }
+
     const int note = resolvePitch(p, *c);
     const int remaining = p.lifetime > 0 ? p.lifetime - p.steps : -1;
     enqueue(t, kPrioEnter, kEventEnter, p.id, p.q, p.r, note, p.lineage, remaining, p.channel);

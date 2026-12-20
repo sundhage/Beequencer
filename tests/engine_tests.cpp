@@ -962,6 +962,131 @@ static void testHoldReleasedOnStopAndLifetime()
     CHECK(o.size() == 1 && o[0].tick == 100);
 }
 
+// ---- lifetime when passing other start cells, relative velocity and params --------------
+
+
+static int countOnsOnChannel(const std::vector<Event>& evs, int ch)
+{
+    int n = 0;
+    for (auto& ev : evs) n += isNoteOn(ev) && (ev.a & 0x0F) == ch;
+    return n;
+}
+
+static void testCellSetsLifetime()
+{
+    std::printf("lifetime: any cell can give the passing playhead a new lifetime\n");
+    Engine& e = g_engine; e.init();
+    e.setCell(0, 0, relCell(0, 100, dirBit(E), true, 60, kChromatic));  // unlimited
+    Cell x = relCell(1, 100, dirBit(E)); x.setsLifetime = true; x.lifetime = 3;
+    e.setCell(1, 0, x);
+    for (int q = 2; q < 8; ++q) e.setCell(q, 0, relCell(1, 100, q < 7 ? dirBit(E) : 0));
+    e.start(1);
+    auto evs = renderAll(e, 3000);
+    CHECK(filter(evs, isNoteOn).size() == 4);     // start, then x + two more
+    CHECK(e.activePlayheads() == 0);
+}
+
+static void testCellLifetimeLongerOrUnlimited()
+{
+    std::printf("lifetime: a cell can lengthen it or make it unlimited; others leave it\n");
+    Engine& e = g_engine; e.init();
+    Cell a = relCell(0, 100, dirBit(E), true, 60, kChromatic); a.lifetime = 2;
+    Cell x = relCell(1, 100, dirBit(E)); x.setsLifetime = true; x.lifetime = 5;
+    e.setCell(0, 0, a);
+    e.setCell(1, 0, x);
+    for (int q = 2; q < 10; ++q) e.setCell(q, 0, relCell(1, 100, q < 9 ? dirBit(E) : 0));
+    e.start(1);
+    CHECK(filter(renderAll(e, 3000), isNoteOn).size() == 6);   // 1 + 5 from x on
+
+    x.lifetime = 0;                                              // unlimited from x on
+    e.init();
+    e.setCell(0, 0, a);
+    e.setCell(1, 0, x);
+    for (int q = 2; q < 10; ++q) e.setCell(q, 0, relCell(1, 100, q < 9 ? dirBit(E) : 0));
+    e.start(1);
+    CHECK(filter(renderAll(e, 3000), isNoteOn).size() == 10);  // runs to the end of the line
+
+    // a start cell's lifetime is only for playheads starting there
+    a.lifetime = 0; a.midiChannel = 0;
+    Cell b = relCell(0, 100, dirBit(E), true, 40, kChromatic); b.lifetime = 1; b.midiChannel = 1;
+    e.init();
+    e.setCell(0, 0, a);
+    e.setCell(1, 0, b);
+    for (int q = 2; q < 10; ++q) e.setCell(q, 0, relCell(1, 100, q < 9 ? dirBit(E) : 0));
+    e.start(1);
+    auto evs = renderAll(e, 3000);
+    CHECK(countOnsOnChannel(evs, 0) == 10);  // A's playhead passes B and runs to the end
+    CHECK(countOnsOnChannel(evs, 1) == 1);   // B's own playhead: one step
+}
+
+static void testCellLifetimeLeavesFamily()
+{
+    std::printf("lifetime: a fork whose lifetime a cell changes ends alone, its siblings go on\n");
+    Engine& e = g_engine; e.init();
+    Cell a = relCell(0, 100, dirBit(E) | dirBit(SE), true, 60, kChromatic);
+    a.exitMode = ExitMode::Fork;
+    Cell x = relCell(0, 100, dirBit(E)); x.setsLifetime = true; x.lifetime = 1;
+    e.setCell(0, 0, a);
+    e.setCell(1, 0, x);                            // E branch: one step left at x
+    e.setCell(2, 0, relCell(5, 100, 0));
+    e.setCell(0, 1, relCell(1, 100, dirBit(E)));   // SE branch loops 0,1 <-> 1,1
+    e.setCell(1, 1, relCell(1, 100, dirBit(W)));
+    e.setMaxPlayheads(8);
+    e.start(1);
+    auto evs = renderAll(e, 2000);
+    bool reached2 = false;
+    for (auto& ev : evs) if (ev.kind == kEventEnter && ev.b == 2 && ev.c == 0) reached2 = true;
+    CHECK(!reached2);
+    CHECK(filter(evs, isNoteOn).size() == 1 + 1 + 19); // A, x, and the SE loop every 100 ticks
+    CHECK(e.activePlayheads() == 1);
+}
+
+static void testRelativeVelocity()
+{
+    std::printf("velocity: relative steps from the last velocity, clamped; rests leave it\n");
+    Engine& e = g_engine; e.init();
+    Cell a = relCell(0, 100, dirBit(E), true); a.velocity = 80;
+    auto rel = [](int step, uint8_t mask) { Cell c = relCell(0, 100, mask); c.velRelative = true; c.velStep = (int8_t) step; return c; };
+    e.setCell(0, 0, a);
+    e.setCell(1, 0, rel(10, dirBit(E)));
+    Cell rest = makeCell(-1, 100, ExitMode::Cycle, dirBit(E)); rest.velocity = 5; // a rest plays nothing
+    e.setCell(2, 0, rest);
+    e.setCell(3, 0, rel(10, dirBit(E)));
+    e.setCell(4, 0, rel(-120, dirBit(E)));
+    e.setCell(5, 0, rel(126, dirBit(E)));
+    e.setCell(6, 0, rel(126, 0));
+    e.start(1);
+    std::vector<int> v;
+    for (auto& ev : filter(renderAll(e, 2000), isNoteOn)) v.push_back(ev.c);
+    CHECK((v == std::vector<int>{ 80, 90, 100, 1, 127, 127 }));
+}
+
+static void testRelativeParams()
+{
+    std::printf("params: relative CC and pitch bend add to the channel's current value\n");
+    Engine& e = g_engine; e.init();
+    auto withParam = [](Cell c, Param p) { c.numParams = 1; c.params[0] = p; return c; };
+    e.setCell(0, 0, withParam(makeCell(60, 100, ExitMode::Cycle, dirBit(E), true), Param{ ParamType::CC, 74, 60, false, false }));
+    e.setCell(1, 0, withParam(makeCell(60, 100, ExitMode::Cycle, dirBit(E)), Param{ ParamType::CC, 74, 10, false, true }));
+    e.setCell(2, 0, withParam(makeCell(60, 100, ExitMode::Cycle, dirBit(E)), Param{ ParamType::CC, 74, 100, false, true }));
+    e.setCell(3, 0, withParam(makeCell(60, 960, ExitMode::Cycle, dirBit(E)), Param{ ParamType::CC, 74, -20, true, true }));
+    e.setCell(4, 0, withParam(makeCell(60, 100, ExitMode::Cycle, dirBit(E)), Param{ ParamType::PitchBend, 0, 1000, false, true }));
+    e.setCell(5, 0, withParam(makeCell(60, 100, ExitMode::Cycle, 0), Param{ ParamType::PitchBend, 0, 1000, false, true }));
+    e.start(1);
+    std::vector<int> cc, bend;
+    for (auto& ev : renderAll(e, 3000)) {
+        if (ev.kind != kEventMidi) continue;
+        if ((ev.a & 0xF0) == 0xB0 && ev.b == 74) cc.push_back(ev.c);
+        if ((ev.a & 0xF0) == 0xE0) bend.push_back((ev.b | (ev.c << 7)) - 8192);
+    }
+    CHECK(cc.size() > 4);
+    if (cc.size() > 4) {
+        CHECK(cc[0] == 60 && cc[1] == 70 && cc[2] == 127);
+        CHECK(cc[3] < 127 && cc.back() == 107);   // ramp 127 -> 107
+    }
+    CHECK((bend == std::vector<int>{ 1000, 2000 }));
+}
+
 int main()
 {
     testLinearChainEnds();
@@ -1003,6 +1128,11 @@ int main()
     testHoldKeepsNoteAndAppliesParams();
     testHoldLoopAndRest();
     testHoldReleasedOnStopAndLifetime();
+    testCellSetsLifetime();
+    testCellLifetimeLongerOrUnlimited();
+    testCellLifetimeLeavesFamily();
+    testRelativeVelocity();
+    testRelativeParams();
     if (g_failures == 0) std::printf("\nAll tests passed.\n");
     else std::printf("\n%d check(s) failed.\n", g_failures);
     return g_failures == 0 ? 0 : 1;

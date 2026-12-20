@@ -36,6 +36,22 @@ otherwise the pattern loops.
   1–20 play; when step 21 would begin, every playhead that came from that start
   cell (forks included, they share the count) ends, and notes still sounding are
   cut. Other start cells are unaffected. The grid shows it as `↓20`.
+- **Any cell can change the lifetime** of the playhead passing it: tick **set**
+  next to Lifetime and enter the steps (empty = forever). The count starts at that
+  cell, so `4` means that cell and three more. It can make the lifetime longer,
+  shorter or endless. Cells without **set** leave it alone, and a start cell's
+  lifetime only applies to playheads that start there (start cells default to
+  forever). A cell inside a loop sets the lifetime again on every pass. A playhead
+  whose lifetime a cell changes leaves its old family: it stops alone, and forks
+  it makes from there follow it. The grid shows these cells as `↓4` or `↓∞`.
+- **Velocity** is absolute by default. Tick **relative** to change the velocity
+  of the playhead's previous note instead (−64…+64, clamped to 1–127; double-click
+  the slider for ±0). Rests and holds don't change it, forks inherit it, and a
+  playhead's velocity before its first note is 100.
+- **Parameter changes** can also be **relative**: the value is added to the
+  channel's current value of that CC or pitch bend (clamped), and a relative ramp
+  glides from the current value to current + change. The current value is the
+  last one any cell sent on that channel; at Play every CC and the bend start at 0.
 - While playing, a badge on each playhead shows the note it actually played, and
   for playheads with a lifetime, how many steps are left.
 - Patterns saved before this change load as static notes, so they sound the

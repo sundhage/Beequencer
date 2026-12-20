@@ -122,9 +122,12 @@ function newCell(q, r, tmpl) {
     root: tmpl?.root ?? 57,       // start cell: root MIDI note; key change: pitch class used
     scale: tmpl?.scale ?? 'minpenta',
     setScale: false,              // explicit key change on a non-start cell
-    life: 0,                      // start cell: lifetime in steps (0 = unlimited)
+    life: 0,                      // lifetime in steps (0 = unlimited): start cell, or other cell with setLife
+    setLife: false,               // non-start cell: give the passing playhead a new lifetime
     channel: tmpl?.channel ?? 1,  // start cell: MIDI channel / synth 1-3
     vel: tmpl?.vel ?? 100, gate: tmpl?.gate ?? 80, dur: tmpl?.dur ?? 480,
+    velRel: tmpl?.velRel ?? false, // velocity = previous note's velocity + velStep
+    velStep: tmpl?.velStep ?? 0,
     mode: tmpl?.mode ?? 'cycle',
     exits: [false, false, false, false, false, false],
     weights: [1, 1, 1, 1, 1, 1],
@@ -719,7 +722,7 @@ function renderGrid() {
     const main = el('text', { x, y: y + 1, class: `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}` }, gLabels);
     main.textContent = pitchLabel(c);
     const sub = el('text', { x, y: y + 15, class: 'dur' }, gLabels);
-    sub.textContent = durLabel(c.dur) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : '');
+    sub.textContent = durLabel(c.dur) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
     const top = el('text', { x, y: y - 15, class: c.start || c.setScale ? 'mode key' : 'mode' }, gLabels);
     top.textContent = c.start ? `▶${c.channel} ${keyLabel(c)}` : c.setScale ? `♮ ${keyLabel(c)}` : c.mode[0].toUpperCase();
     if (c.start) top.setAttribute('fill', SYNTH_COLORS[(c.channel - 1) % SYNTH_COLORS.length]);
@@ -1097,7 +1100,14 @@ function renderPanel() {
   $('fRootPc').value = String(c.root % 12);
   $('fRootOct').value = String(Math.floor(c.root / 12) - 1);
   $('fScale').value = c.scale;
-  $('lifeRow').hidden = !c.start;
+  $('fSetLifeLab').hidden = c.start;
+  $('fSetLife').checked = !!c.setLife;
+  $('fLife').disabled = !c.start && !c.setLife;
+  $('lifeHint').textContent = c.start
+    ? 'steps, then everything started here stops (empty = forever)'
+    : c.setLife
+      ? 'steps from here for the playhead passing (this cell included; empty = forever)'
+      : 'the passing playhead keeps the lifetime it has';
   $('chanRow').hidden = !c.start;
   $('fChannel').value = String(c.channel || 1);
   $('fLife').value = c.life || '';
@@ -1106,7 +1116,7 @@ function renderPanel() {
     : c.setScale
       ? 'New root and scale from here on, continuing from the current pitch.'
       : 'Uses the key carried by the playhead (set by its start cell).';
-  $('fVel').value = c.vel; $('oVel').textContent = c.vel;
+  showVelocity(c);
   $('fGate').value = c.gate; $('oGate').textContent = c.gate + '%';
   if (![...fDur.options].some(o => +o.value === c.dur)) fDur.add(new Option(`${c.dur} ticks`, c.dur));
   fDur.value = String(c.dur);
@@ -1184,6 +1194,22 @@ function renderCycleList(c) {
   });
 }
 
+const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+
+function showVelocity(c) {
+  const f = $('fVel');
+  $('fVelRel').checked = !!c.velRel;
+  if (c.velRel) {
+    f.min = -64; f.max = 64; f.value = c.velStep | 0;
+    $('oVel').textContent = signed(c.velStep | 0);
+    f.title = 'Change from the previous note\'s velocity (double-click: ±0)';
+  } else {
+    f.min = 1; f.max = 127; f.value = c.vel;
+    $('oVel').textContent = c.vel;
+    f.title = '';
+  }
+}
+
 function renderParams(c) {
   const box = $('params');
   box.replaceChildren();
@@ -1194,9 +1220,10 @@ function renderParams(c) {
     const type = document.createElement('select');
     type.add(new Option('CC', 'cc')); type.add(new Option('Pitch bend', 'pb'));
     type.value = p.type;
+    const neutral = () => (p.rel || p.type === 'pb' ? 0 : 64);
     type.addEventListener('change', () => {
       p.type = type.value;
-      p.value = p.type === 'pb' ? 0 : 64;
+      p.value = neutral();
       commit();
     });
 
@@ -1207,15 +1234,22 @@ function renderParams(c) {
 
     const val = document.createElement('input');
     val.type = 'range';
-    val.min = p.type === 'pb' ? -8192 : 0;
-    val.max = p.type === 'pb' ? 8191 : 127;
+    const pb = p.type === 'pb';
+    val.min = p.rel ? (pb ? -16383 : -127) : (pb ? -8192 : 0);
+    val.max = p.rel ? (pb ? 16383 : 127) : (pb ? 8191 : 127);
     val.value = p.value;
+    val.title = p.rel ? 'Change from the channel\'s current value' : '';
     const out = document.createElement('output');
-    const fmt = () => { out.textContent = p.type === 'pb' ? (p.value / 8192).toFixed(2) : p.value; };
+    const fmt = () => {
+      if (pb) {
+        const t = (p.value / 8192).toFixed(2);
+        out.textContent = p.rel && p.value > 0 ? '+' + t : t;
+      } else out.textContent = p.rel ? signed(p.value) : p.value;
+    };
     fmt();
     val.addEventListener('input', () => { p.value = +val.value; fmt(); });
     val.addEventListener('change', () => commit({ redrawPanel: false }));
-    val.addEventListener('dblclick', () => { p.value = p.type === 'pb' ? 0 : 64; commit(); });
+    val.addEventListener('dblclick', () => { p.value = neutral(); commit(); });
 
     const rampLab = document.createElement('label');
     rampLab.className = 'check';
@@ -1223,12 +1257,22 @@ function renderParams(c) {
     ramp.type = 'checkbox'; ramp.checked = p.ramp;
     ramp.addEventListener('change', () => { p.ramp = ramp.checked; commit({ redrawPanel: false }); });
     rampLab.append(ramp, ' ramp');
+    const relLab = document.createElement('label');
+    relLab.className = 'check';
+    relLab.title = 'Add to (or subtract from) the channel\'s current value instead of setting it';
+    const rel = document.createElement('input');
+    rel.type = 'checkbox'; rel.checked = !!p.rel;
+    rel.addEventListener('change', () => { p.rel = rel.checked; p.value = neutral(); commit(); });
+    relLab.append(rel, ' relative');
+    const opts = document.createElement('div');
+    opts.className = 'paramopts';
+    opts.append(rampLab, relLab);
 
     const del = document.createElement('button');
     del.textContent = '×'; del.className = 'x';
     del.addEventListener('click', () => { c.params.splice(i, 1); commit(); });
 
-    row.append(type, cc, del, document.createElement('span'), val, out, rampLab);
+    row.append(type, cc, del, document.createElement('span'), val, out, opts);
     box.appendChild(row);
   });
   $('addParam').disabled = c.params.length >= 4;
@@ -1272,8 +1316,14 @@ function bindPanel() {
   $('fScale').addEventListener('change', withCell(c => { c.scale = $('fScale').value; commit(); preview(c); }));
   $('fSetScale').addEventListener('change', withCell(c => { c.setScale = $('fSetScale').checked; commit(); }));
   $('fLife').addEventListener('change', withCell(c => { c.life = clampInt($('fLife').value, 0, 9999, 0); commit(); }));
+  $('fSetLife').addEventListener('change', withCell(c => { c.setLife = $('fSetLife').checked; commit(); }));
   $('fChannel').addEventListener('change', withCell(c => { c.channel = clampInt($('fChannel').value, 1, RACK_SIZE, 1); commit(); preview(c); }));
-  $('fVel').addEventListener('input', withCell(c => { c.vel = +$('fVel').value; $('oVel').textContent = c.vel; }));
+  $('fVel').addEventListener('input', withCell(c => {
+    if (c.velRel) c.velStep = +$('fVel').value; else c.vel = +$('fVel').value;
+    showVelocity(c);
+  }));
+  $('fVel').addEventListener('dblclick', withCell(c => { if (c.velRel) { c.velStep = 0; commit(); } }));
+  $('fVelRel').addEventListener('change', withCell(c => { c.velRel = $('fVelRel').checked; commit(); }));
   $('fVel').addEventListener('change', () => commit({ redrawPanel: false }));
   $('fGate').addEventListener('input', withCell(c => { c.gate = +$('fGate').value; $('oGate').textContent = c.gate + '%'; }));
   $('fGate').addEventListener('change', () => commit({ redrawPanel: false }));
@@ -1282,7 +1332,7 @@ function bindPanel() {
     radio.addEventListener('change', withCell(c => { c.mode = radio.value; commit(); }));
   $('fDelete').addEventListener('click', deleteSelection);
   $('addParam').addEventListener('click', withCell(c => {
-    if (c.params.length < 4) c.params.push({ type: 'cc', cc: 1, value: 64, ramp: false });
+    if (c.params.length < 4) c.params.push({ type: 'cc', cc: 1, value: 64, ramp: false, rel: false });
     commit();
   }));
 
@@ -1505,7 +1555,8 @@ function preview(c) {
   if (state.output === 'internal') ensureAudio();
   endPreview();
   const ch = previewChannel(c);
-  sendMidi([0x90 | ch, note, c.vel], nowSec());
+  const vel = c.velRel ? Math.min(127, Math.max(1, 100 + (c.velStep | 0))) : c.vel;
+  sendMidi([0x90 | ch, note, vel], nowSec());
   preview_ = { ch, note, timer: setTimeout(endPreview, 220) };
 }
 

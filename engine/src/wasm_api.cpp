@@ -77,11 +77,15 @@ HS_EXPORT(hs_set_scale) void hs_set_scale(int q, int r, int setsScale, int root,
     }
 }
 
-// Start cells: steps before everything started from the cell stops (0 = unlimited).
-HS_EXPORT(hs_set_lifetime) void hs_set_lifetime(int q, int r, int steps)
+// Lifetime in steps (0 = unlimited). Start cells: for everything started there.
+// Other cells: sets = 1 gives the passing playhead a new lifetime from there,
+// sets = 0 leaves it alone.
+HS_EXPORT(hs_set_lifetime) void hs_set_lifetime(int q, int r, int sets, int steps)
 {
-    if (Cell* c = g_engine.cellAt(q, r))
-        c->lifetime = (uint16_t) (c->isStart ? (steps < 0 ? 0 : (steps > 65535 ? 65535 : steps)) : 0);
+    if (Cell* c = g_engine.cellAt(q, r)) {
+        c->setsLifetime = !c->isStart && sets != 0;
+        c->lifetime = (uint16_t) ((c->isStart || c->setsLifetime) ? (steps < 0 ? 0 : (steps > 65535 ? 65535 : steps)) : 0);
+    }
 }
 
 // Start cells: MIDI channel 0..15 for every playhead started from the cell.
@@ -115,7 +119,18 @@ HS_EXPORT(hs_set_weight) void hs_set_weight(int q, int r, int dir, int weight)
 }
 
 // type: 0 CC, 1 pitch bend
-HS_EXPORT(hs_add_param) int hs_add_param(int q, int r, int type, int cc, int value, int ramp)
+// Velocity: relative = playhead's last velocity + step (-126..126), else the
+// absolute velocity given to hs_set_cell. Call after hs_set_cell.
+HS_EXPORT(hs_set_vel_step) void hs_set_vel_step(int q, int r, int relative, int step)
+{
+    if (Cell* c = g_engine.cellAt(q, r)) {
+        c->velRelative = relative != 0;
+        c->velStep = (int8_t) (step < -126 ? -126 : (step > 126 ? 126 : step));
+    }
+}
+
+// relative: value is a change added to the channel's current value
+HS_EXPORT(hs_add_param) int hs_add_param(int q, int r, int type, int cc, int value, int ramp, int relative)
 {
     Cell* c = g_engine.cellAt(q, r);
     if (!c || c->numParams >= kMaxParams) return 0;
@@ -124,6 +139,7 @@ HS_EXPORT(hs_add_param) int hs_add_param(int q, int r, int type, int cc, int val
     p.cc = (uint8_t) (cc & 0x7F);
     p.value = (int16_t) value;
     p.ramp = ramp != 0;
+    p.relative = relative != 0;
     return 1;
 }
 

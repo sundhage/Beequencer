@@ -12,7 +12,7 @@
 
 namespace hexseq {
 
-constexpr int kEngineVersion = 16;    // bump on behaviour changes (shown in the UI)
+constexpr int kEngineVersion = 17;    // bump on behaviour changes (shown in the UI)
 constexpr int kPPQ           = 960;   // ticks per quarter note
 // The grid is sparse: coordinates are practically unbounded, the number of
 // cells is capped. Cells live in a fixed-size hash table, so editing never
@@ -82,8 +82,9 @@ enum class ParamType : uint8_t { CC = 0, PitchBend = 1 };
 struct Param {
     ParamType type;
     uint8_t   cc;     // CC number (ignored for pitch bend)
-    int16_t   value;  // CC: 0..127, pitch bend: -8192..8191
+    int16_t   value;  // CC: 0..127, pitch bend: -8192..8191; relative: the change
     bool      ramp;   // false: set at cell start, true: ramp over the cell's duration
+    bool      relative; // value is added to the channel's current value (clamped)
 };
 
 struct Cell {
@@ -95,9 +96,17 @@ struct Cell {
     bool     setsScale;  // explicit key change: new root pitch class + scale
     uint8_t  root;       // start cell: root MIDI note; key change: pitch class is used
     uint8_t  scale;      // index into kScales
-    uint16_t lifetime;   // start cell: steps before everything started here stops (0 = unlimited)
+    // Lifetime in steps, 0 = unlimited.
+    //  Start cell: for everything started here (passing it later changes nothing).
+    //  Other cells, only with setsLifetime: the passing playhead gets a new
+    //  lifetime, counted from this cell (this cell is step 1 of it). It may be
+    //  longer or shorter than before, or unlimited.
+    uint16_t lifetime;
+    bool     setsLifetime;
     uint8_t  midiChannel;// start cell: MIDI channel 0..15 for everything started here
-    uint8_t  velocity;   // 1..127
+    uint8_t  velocity;   // 1..127 (absolute)
+    bool     velRelative;// velocity = playhead's last velocity + velStep (clamped to 1..127)
+    int8_t   velStep;
     uint8_t  gatePct;    // 1..100, note length as % of duration
     int32_t  durTicks;   // how long the playhead stays in this cell
     ExitMode exitMode;
@@ -204,6 +213,7 @@ private:
         int32_t lifetime;  // 0 = unlimited
         int32_t channel;   // MIDI channel 0..15 (from the start cell; forks inherit it)
         int32_t heldNote;  // note kept sounding into a hold cell (-1 = none); its note-off is pending
+        int32_t velocity;  // last velocity (relative velocities build on it; forks inherit it)
         int32_t id;
         int32_t q, r;      // cell to enter at nextTick
         int32_t nextTick;
