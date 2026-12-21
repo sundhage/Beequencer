@@ -573,6 +573,7 @@ for (const [id, cls] of [['arrow-link', 'link'], ['arrow-link-remove', 'link rem
 }
 const gEmpty = el('g', { class: 'empties' }, svg); // empty positions in view
 const gHex = el('g', {}, svg);                     // cells
+const gStart = el('g', { class: 'startglow' }, svg); // glowing outlines of start cells, above all cells
 const gFlash = el('g', { class: 'flashes' }, svg);  // cells lighting up as playheads pass
 const gArrows = el('g', { class: 'arrows' }, svg);
 const gLabels = el('g', { class: 'labels' }, svg);
@@ -718,7 +719,7 @@ function zoomAt(clientX, clientY, factor) {
 }
 
 function renderGrid() {
-  gHex.replaceChildren(); gArrows.replaceChildren(); gLabels.replaceChildren();
+  gHex.replaceChildren(); gArrows.replaceChildren(); gLabels.replaceChildren(); gStart.replaceChildren();
   area = computeArea();
   computeReach();
 
@@ -741,9 +742,12 @@ function renderGrid() {
     if (world === 'drum') cls.push('drumcell');
     el('polygon', { points: H.cornerPoints(x, y, HEX - 1.5), class: cls.join(' '),
       'data-q': q, 'data-r': r }, gHex);
+    if (c?.start && world !== 'none')
+      el('polygon', { points: H.cornerPoints(x, y, HEX - 1.5), class: 'startring', style: `--glow:${edgeColor(c.channel || 1)}` }, gStart);
 
     if (!c) continue;
-    drawTint(x, y, reach.get(key(q, r)), (state.selection.has(key(q, r)) ? ' sel' : '') + (c.rest && !isDrumCell(c) ? ' rest' : ''));
+    drawTint(x, y, reach.get(key(q, r)), (state.selection.has(key(q, r)) ? ' sel' : '') + (c.rest && !isDrumCell(c) ? ' rest' : ''),
+      c.start ? (c.channel || 1) : 0);
     const tinted = world !== 'none';
 
     const ns = HEX * Math.sqrt(3); // distance to neighbour centre
@@ -788,7 +792,7 @@ function renderGrid() {
     sub.textContent = durLabel(c.dur) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
     const top = el('text', { x, y: y - 15, class: (c.start || c.setScale ? 'mode key' : 'mode') }, gLabels);
     const drumStart = c.start && c.channel === DRUM_CH;
-    top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${keyLabel(c)}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : '';
+    top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${NOTE_NAMES[c.root % 12]}${Math.floor(c.root / 12) - 1}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : '';
     if (c.start) top.style.fill = edgeColor(c.channel || 1);
   }
   playheadsDirty = true;
@@ -798,11 +802,15 @@ function renderGrid() {
 // Channel colours on a cell: a vivid ring along its edges, around a neutral
 // middle. One channel makes the whole ring; several share it as slices (whole
 // triangles of the hexagon, so 2 channels get 3 sides each, 3 get 2 each).
-function drawTint(x, y, set, coreCls = '') {
+function drawTint(x, y, set, coreCls = '', startCh = 0) {
   if (!set || !set.size) return;
   const chans = [...set].sort((a, b) => a - b);
-  const R = HEX - 3, band = 7.5;
-  const core = () => el('polygon', { points: H.cornerPoints(x, y, R - band), class: `tintcore${coreCls}` }, gHex);
+  const R = HEX - 3, band = 6;
+  const core = () => {
+    el('polygon', { points: H.cornerPoints(x, y, R - band), class: `tintcore${coreCls}` }, gHex);
+    // start cells: the middle glows in their colour too
+    if (startCh) el('polygon', { points: H.cornerPoints(x, y, R - band), class: 'startcore', fill: edgeColor(startCh) }, gHex);
+  };
   if (chans.length === 1) {
     el('polygon', { points: H.cornerPoints(x, y, R), class: 'tint', fill: edgeColor(chans[0]) }, gHex);
     core();
