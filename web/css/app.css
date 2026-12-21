@@ -521,3 +521,5 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 .hex.cell.start:not(.sel):not(.primary):not(.conflict) { stroke: rgba(255, 246, 224, 0.55); }
 .playhead-under { fill: none; stroke: #1a1612; stroke-width: 7; pointer-events: none; opacity: 0.85; }
 .labels .mode.key { font-size: 7.5px; letter-spacing: -0.25px; font-weight: 700; }
+/* fork cells stand out by their outer border (random and cycle look alike) */
+.hex.cell.fork:not(.sel):not(.primary):not(.conflict) { stroke: #fff6e0; stroke-width: 2.5; stroke-dasharray: 6 4; }

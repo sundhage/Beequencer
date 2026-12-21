@@ -788,7 +788,7 @@ function renderGrid() {
     sub.textContent = durLabel(c.dur) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
     const top = el('text', { x, y: y - 15, class: (c.start || c.setScale ? 'mode key' : 'mode') }, gLabels);
     const drumStart = c.start && c.channel === DRUM_CH;
-    top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${keyLabel(c)}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : c.mode[0].toUpperCase();
+    top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${keyLabel(c)}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : '';
     if (c.start) top.style.fill = edgeColor(c.channel || 1);
   }
   playheadsDirty = true;
