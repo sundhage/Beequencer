@@ -14,13 +14,15 @@
     <span id="playInfo" class="playinfo"></span>
     <label>BPM <input id="bpm" type="number" min="20" max="300" value="120"></label>
     <label>Seed <input id="seed" type="number" min="1" value="1234"></label>
-    <label class="check"><input id="randSeed" type="checkbox"> new seed each play</label>
-    <label title="How many playheads each start cell's family (forks included) may have at once">Max playheads / start <input id="maxPh" type="number" min="1" max="64" value="8"></label>
+    <label class="check" title="Pick a new random seed every time Play is pressed"><input id="randSeed" type="checkbox"> new seed</label>
+    <label title="How many playheads each start cell's family (forks included) may have at once">Playheads / start <input id="maxPh" type="number" min="1" max="64" value="8"></label>
     <label class="check" title="Playheads on the same channel that enter the same cell at the same time become one"><input id="merge" type="checkbox" checked> merge</label>
     <span class="spacer"></span>
-    <button id="share" title="Get a link to this creation">🔗 Share</button>
-    <label>Output
-      <select id="output">
+    <span class="btngroup"><button id="save" title="Download this creation as a JSON file">💾 Save</button>
+    <button id="load" title="Open a JSON file saved earlier">📂 Load</button>
+    <input id="loadFile" type="file" accept=".json,application/json" hidden>
+    <button id="share" title="Get a link to this creation">🔗 Share</button></span>
+    <label title="Where the notes go: the built-in synth or a MIDI port"><select id="output">
         <option value="internal">Internal synth</option>
       </select>
     </label>
@@ -181,9 +183,6 @@
       <fieldset class="file">
         <legend>Pattern</legend>
         <div class="row">
-          <button id="save">Save JSON</button>
-          <button id="load">Load JSON</button>
-          <input id="loadFile" type="file" accept=".json,application/json" hidden>
           <button id="demo">Demo</button>
           <button id="clear" class="danger">Clear</button>
         </div>

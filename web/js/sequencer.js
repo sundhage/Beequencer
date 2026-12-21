@@ -1965,7 +1965,7 @@ async function openShareDialog() {
     $('shareLink').value = link;
     const kb = (link.length / 1024).toFixed(1);
     $('shareInfo').textContent = link.length > 8000
-      ? `The link is long (${kb} KB of text). It works in browsers, but some chat apps cut long links; if so, use Save JSON and send the file.`
+      ? `The link is long (${kb} KB of text). It works in browsers, but some chat apps cut long links; if so, use 💾 Save and send the file.`
       : `Link length: ${link.length} characters.`;
     $('shareCopy').textContent = 'Copy';
     $('shareDialog').showModal();

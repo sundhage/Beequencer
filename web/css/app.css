@@ -32,7 +32,7 @@ body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 10px 12px;
   padding: 10px 16px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
@@ -412,3 +412,13 @@ body.playmode .playnote {
   display: block; text-align: center; font-size: 12px; color: var(--muted); padding: 6px 12px;
 }
 body.playmode .playnote a { color: var(--honey); }
+
+/* Save / Load / Share as one joined group in the header */
+.btngroup { display: inline-flex; }
+.btngroup button { border-radius: 0; margin: 0; }
+.btngroup button + button { margin-left: -1px; }
+.btngroup button:first-child { border-radius: 999px 0 0 999px; padding-left: 14px; }
+.btngroup button:last-child { border-radius: 0 999px 999px 0; padding-right: 14px; }
+body.playmode .btngroup { display: none !important; }
+.bar input[type=number] { width: 54px; }
+.bar #seed { width: 66px; }

@@ -94,7 +94,7 @@ the pulse. Seven tracks (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash)
   kit on channel 10. The Synth tab has a **Synth 1 | 2 | 3** selector; the live
   meters, sound sliders and keyboard follow the selected synth, and each synth
   has its own activity light. They start as a lead, a bass and a pad.
-- **Save JSON** includes all synth settings (all three synths and the kit
+- **💾 Save** (in the header) includes all synth settings (all three synths and the kit
   volume), and so does the browser autosave. Loading a pattern restores them.
 - With Output on *Synth tab*, the sequencer sends its synth settings to the synth
   page, so both sound the same. With a MIDI output, channels 1–3 go out as is.
@@ -121,7 +121,7 @@ New exits are added at the end; the default (direction order, ×1) is the old
 behaviour. The count belongs to the cell and is shared by every playhead that
 passes it; it restarts on Play.
 
-Every playhead is monophonic. **Max playheads / start** caps forking per start
+Every playhead is monophonic. **Playheads / start** caps forking per start
 cell: each start cell's family of playheads (forks included) may have that many
 at once, so a fork-heavy sequence can't starve another one (the engine has a
 pool of 64 in total). With **merge** on,
@@ -143,7 +143,7 @@ link is the creation. Typical links are a few thousand characters.
 
 Opening a link loads the creation, but keeps whatever was open before as a backup:
 **Restore my previous pattern** in the notice brings it back. Very large patterns
-make long links that some chat apps cut off; for those, Save JSON and send the file.
+make long links that some chat apps cut off; for those, use 💾 Save and send the file.
 
 On a phone the app opens in a **play view**: a big Play button, the honeycomb
 with its moving playheads, and the drum lights. Nothing can be edited there and
@@ -263,7 +263,7 @@ brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
 - Other keys: `↑`/`↓` pitch (scale steps; Shift = ±5; static notes ±1/±12),
   `R` rest, `S` start cell, `Del` delete, `Space` play/stop, `Esc` deselect.
 - Double-click a parameter slider to reset it.
-- Patterns autosave to the browser; **Save JSON / Load JSON** for files.
+- Patterns autosave to the browser; **💾 Save / 📂 Load** in the header (next to 🔗 Share) for JSON files.
 - Note names use 60 = C4.
 
 ## Layout
