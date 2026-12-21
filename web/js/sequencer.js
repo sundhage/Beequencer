@@ -1504,7 +1504,11 @@ function bindPanel() {
   $('fSetScale').addEventListener('change', withCell(c => { c.setScale = $('fSetScale').checked; commit(); }));
   $('fLife').addEventListener('change', withCell(c => { c.life = clampInt($('fLife').value, 0, 9999, 0); commit(); }));
   $('fSetLife').addEventListener('change', withCell(c => { c.setLife = $('fSetLife').checked; commit(); }));
-  $('fChannel').addEventListener('change', withCell(c => { c.channel = clampInt($('fChannel').value, 1, RACK_SIZE, 1); commit(); preview(c); }));
+  $('fChannel').addEventListener('change', withCell(c => {
+    const v = +$('fChannel').value;
+    c.channel = v === DRUM_CH ? DRUM_CH : clampInt(v, 1, RACK_SIZE, 1); // synths 1-3, or drums
+    commit(); preview(c);
+  }));
   $('fVel').addEventListener('input', withCell(c => {
     if (c.velRel) c.velStep = +$('fVel').value; else c.vel = +$('fVel').value;
     showVelocity(c);
