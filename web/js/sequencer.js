@@ -1,9 +1,9 @@
 import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
 import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE } from './synth.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
+import { voiceForNote } from './drums.js';
 import { DRUM_IDS, DRUM_NAMES, DRUM_PARAM_LIST, DRUM_DEFAULTS, drumParamForCC, drumParamCC, specFromCC, specToCC } from './synth-params.js';
 import * as H from './hexgrid.js';
-import { BEATS, beatSteps } from './beats.js';
 import { makeShareLink, readSharedPattern, clearShareFragment } from './share.js';
 import { SCALES, scaleById, noteFromDegree } from './scales.js';
 
@@ -78,33 +78,16 @@ const state = {
   selection: new Set(),  // keys of all selected cells (includes primary)
   bpm: 120, seed: 1234, randomizeSeed: false,
   maxPlayheads: 8, merge: true, channel: 1, output: 'internal',
-  drums: null,           // set by defaultDrums() / loaded patterns
+  drums: null,           // the engine's (now unused) drum step sequencer, always off
   synthSettings: defaultRackSettings(), // Synth 1-3 sounds + presets, drum sends, effects; saved with the pattern
   view: null,            // { cx, cy, zoom } of the grid, saved with the pattern
 };
 
 // ---- drum pattern defaults --------------------------------------------------
-const DRUM_STEP_SLOTS = 32;
-function drumTrack(name, note, level, fn = () => 0) {
-  return { name, note, level, mute: false, steps: Array.from({ length: DRUM_STEP_SLOTS }, (_, i) => fn(i % 16)) };
-}
-function defaultDrums() {
-  // A plain house beat: four on the floor, clap on 2 and 4, open hats on the
-  // offbeats, closed hats in between, a bit of syncopated perc.
-  return {
-    enabled: true, steps: 16, swing: 0, channel: 10,
-    tracks: [
-      drumTrack('Kick', 36, 127, i => (i % 4 === 0 ? 110 : 0)),
-      drumTrack('Snare', 38, 110),
-      drumTrack('Clap', 39, 115, i => (i === 4 || i === 12 ? 110 : 0)),
-      drumTrack('Closed hat', 42, 80, i => (i % 2 === 1 ? 90 : 0)),
-      drumTrack('Open hat', 46, 95, i => (i % 4 === 2 ? 100 : 0)),
-      drumTrack('Perc', 37, 85, i => (i === 7 || i === 10 ? 95 : 0)),
-      drumTrack('Crash', 49, 90),
-    ],
-  };
-}
-state.drums = defaultDrums();
+
+// The old drum step sequencer is gone; the engine still has it, always off.
+const NO_DRUM_MATRIX = { enabled: false, steps: 16, swing: 0, channel: 10, tracks: [] };
+state.drums = NO_DRUM_MATRIX;
 
 let engine = null;
 let audioCtx = null, rack = null, synthUI = null;
@@ -200,7 +183,6 @@ function serialize() {
     bpm: state.bpm, seed: state.seed, randomizeSeed: state.randomizeSeed,
     maxPlayheads: state.maxPlayheads, merge: state.merge,
     cells: [...state.cells.values()].map(c => structuredClone(c)),
-    drums: structuredClone(state.drums),
     synths: structuredClone(state.synthSettings),
     view: state.view ? { ...state.view, hex: HEX } : null,
   };
@@ -219,7 +201,9 @@ function deserialize(data) {
     const cell = Object.assign(newCell(c.q, c.r), c.pitch ? {} : { pitch: 'abs' }, { channel: oldChannel }, c);
     state.cells.set(key(c.q, c.r), cell);
   }
-  state.drums = loadDrums(data.drums);
+  // patterns from the drum step sequencer: its beat becomes a loop of drum cells
+  for (const c of drumMatrixToCells(data.drums)) state.cells.set(key(c.q, c.r), c);
+  state.drums = NO_DRUM_MATRIX;
   // older patterns lack newer synth features; they get neutral values so they sound the same
   if (data.synths) state.synthSettings = normalizeRackSettings(data.synths);
   state.view = data.view && Number.isFinite(data.view.zoom) ? { ...data.view } : null;
@@ -237,15 +221,40 @@ function applySynthSettings() {
   syncSynthTabLabels();
 }
 
-// Patterns from before the drum sequencer get the default beat.
-function loadDrums(d) {
-  const def = defaultDrums();
-  if (!d || !Array.isArray(d.tracks)) return def;
-  const out = Object.assign(def, d, { tracks: [] });
-  for (const t of d.tracks.slice(0, 8)) {
-    const steps = Array.from({ length: DRUM_STEP_SLOTS }, (_, i) => t.steps?.[i] | 0);
-    out.tracks.push(Object.assign(drumTrack(t.name ?? 'Drum', t.note ?? 37, t.level ?? 100), t, { steps }));
+// A beat from the old drum step sequencer as a loop of drum cells (1/16 each),
+// in two rows below the other cells: east along the top row, back west along
+// the bottom one. A step hits the tracks that were on (and not muted) there.
+// Accents, track levels and swing don't carry over; the loudest hit sets the
+// cell's velocity.
+function drumMatrixToCells(d) {
+  if (!d || !d.enabled || !Array.isArray(d.tracks)) return [];
+  const steps = [8, 16, 32].includes(d.steps) ? d.steps : 16;
+  const hits = Array.from({ length: steps }, () => ({ drums: new Set(), vel: 0 }));
+  for (const t of d.tracks) {
+    if (t.mute) continue;
+    for (let i = 0; i < steps; i++) {
+      const v = t.steps?.[i] | 0;
+      if (!v) continue;
+      hits[i].drums.add(voiceForNote(t.note ?? 37));
+      hits[i].vel = Math.max(hits[i].vel, Math.round((v * (t.level ?? 100)) / 127));
+    }
   }
+  if (!hits.some(h => h.drums.size)) return [];
+  let maxR = -Infinity, minX = Infinity;
+  for (const c of state.cells.values()) { maxR = Math.max(maxR, c.r); minX = Math.min(minX, c.q + c.r / 2); }
+  const r0 = Number.isFinite(maxR) ? maxR + 2 : 0;
+  const q0 = Number.isFinite(minX) ? Math.round(minX - r0 / 2) : 0;
+  const half = steps / 2, out = [];
+  hits.forEach((h, i) => {
+    const top = i < half;
+    const q = top ? q0 + i : q0 + (steps - 1 - i), r = top ? r0 : r0 + 1;
+    const c = newCell(q, r);
+    Object.assign(c, { dur: 240, drums: [...h.drums], vel: Math.max(1, Math.min(127, h.vel || 100)) });
+    // E along the top, SE at its end, W along the bottom, NW back to the start
+    c.exits[top ? (i === half - 1 ? 5 : 0) : (i === steps - 1 ? 2 : 3)] = true;
+    if (i === 0) Object.assign(c, { start: true, channel: DRUM_CH });
+    out.push(c);
+  });
   return out;
 }
 
@@ -263,32 +272,62 @@ function loadLocal() {
 }
 
 function loadDemo() {
-  // A3 minor pentatonic on Synth 1. A loop around the centre whose steps add up to 0,
-  // plus a cycling branch that jumps an octave (+5) and back, a mod-wheel
-  // ramp, a pitch-bend cell and a rest.
-  const spec = [
-    // q, r, step, dur, exit targets [[q, r], ...], extra
-    [0, 0, 0, 480, [[1, 0]], { start: true, root: 57, scale: 'minpenta', params: [{ type: 'cc', cc: 1, value: 0, ramp: false }] }],
-    [1, 0, 1, 240, [[1, -1]]],
-    [1, -1, 1, 240, [[0, -1]]],
-    [0, -1, 1, 480, [[-1, 0]], { vel: 120 }],
-    [-1, 0, 0, 240, [[-1, 1]], { rest: true }],
-    [-1, 1, -1, 480, [[0, 1]], { params: [{ type: 'pb', cc: 0, value: 2731, ramp: false }] }],   // +2/3 of bend range
-    [0, 1, -2, 480, [[0, 0], [1, 1]], { mode: 'cycle', params: [{ type: 'pb', cc: 0, value: 0, ramp: false }] }],
-    [1, 1, 5, 1440, [[2, 0]], { gate: 95, vel: 90, params: [{ type: 'cc', cc: 1, value: 110, ramp: true }] }],
-    [2, 0, -5, 480, [[1, 0]]],
-    // a bass line on Synth 2: A2 and E3 in quarter notes
-    [-3, 0, 0, 960, [[-2, 0]], { start: true, channel: 2, root: 45, scale: 'minpenta', gate: 60 }],
-    [-2, 0, 3, 960, [[-3, 0]], { gate: 60 }],
-  ];
+  // A simple groove in A minor pentatonic at 120 BPM, made of loops whose
+  // pitch steps add up to 0 (so they never drift):
+  //  - drums (channel 10): kick, open hat, kick + clap, open hat in 8ths
+  //  - bass (Synth 2): A2 A2 A3 A2 in 8ths
+  //  - lead (Synth 1): a 2-bar melody around a ring of six cells
+  //  - pad (Synth 3): two loops holding Am, then C (one bar per cell)
+  const E = 0, NE = 1, NW = 2, W = 3, SW = 4, SE = 5;
+  const cells = [];
+  const add = (q, r, exit, x) => {
+    const c = Object.assign(newCell(q, r), { gate: 80, vel: 100 }, x);
+    if (exit !== null) c.exits[exit] = true;
+    cells.push(c);
+  };
+  // a loop of four cells: (q,r) -> E -> SE -> W -> NW back to (q,r)
+  const loop4 = (q, r, xs) => {
+    add(q, r, E, xs[0]);
+    add(q + 1, r, SE, xs[1]);
+    add(q + 1, r + 1, W, xs[2]);
+    add(q, r + 1, NW, xs[3]);
+  };
+
+  // lead: ring around (0, 0), 4 quarters + 2 halves = 2 bars
+  const lead = { pitch: 'rel', dur: 960, gate: 85 };
+  add(1, 0, NW, { ...lead, start: true, channel: 1, root: 69, scale: 'minpenta', step: 0 }); // A4
+  add(1, -1, W, { ...lead, step: 1 });                  // C5
+  add(0, -1, SW, { ...lead, step: 1 });                 // D5
+  add(-1, 0, SE, { ...lead, step: -1 });                // C5
+  add(-1, 1, E, { ...lead, step: 2, dur: 1920 });       // E5
+  add(0, 1, NE, { ...lead, step: -3, dur: 1920 });      // A4
+
+  // bass: A2 A2 A3 A2
+  const bass = { dur: 480, gate: 55, vel: 105 };
+  loop4(-5, 2, [
+    { ...bass, start: true, channel: 2, root: 45, scale: 'minpenta', step: 0 },
+    { ...bass, step: 0 }, { ...bass, step: 5 }, { ...bass, step: -5, vel: 90 },
+  ]);
+
+  // drums: four on the floor, clap on 2 and 4, open hats on the offbeats
+  const dr = { dur: 480 };
+  loop4(3, 2, [
+    { ...dr, start: true, channel: DRUM_CH, drums: ['kick'] },
+    { ...dr, drums: ['ohh'], vel: 85 },
+    { ...dr, drums: ['kick', 'clap'] },
+    { ...dr, drums: ['ohh'], vel: 85 },
+  ]);
+
+  // pad: root and fifth of Am (A3 + E4), then C (C4 + G4), a bar per cell
+  const pad = n => ({ pitch: 'abs', note: n, dur: 3840, gate: 98, vel: 80 });
+  loop4(-4, -3, [{ ...pad(57), start: true, channel: 3, root: 57, scale: 'minpenta' }, pad(57), pad(60), pad(60)]);
+  loop4(2, -4, [{ ...pad(64), start: true, channel: 3, root: 64, scale: 'minpenta' }, pad(64), pad(67), pad(67)]);
+
   state.cells.clear();
-  for (const [q, r, step, dur, targets, extra] of spec) {
-    const c = newCell(q, r);
-    c.step = step; c.dur = dur;
-    for (const [tq, tr] of targets) c.exits[H.dirBetween(q, r, tq, tr)] = true;
-    Object.assign(c, extra || {});
-    state.cells.set(key(q, r), c);
-  }
+  for (const c of cells) state.cells.set(key(c.q, c.r), c);
+  state.bpm = 120;
+  state.synthSettings = defaultRackSettings();
+  applySynthSettings();
   clearSelection();
 }
 
@@ -300,7 +339,6 @@ function commit({ redrawPanel = true } = {}) {
   if (engine) engine.sync(state.cells.values(), state);
   renderGrid();
   updateViewBox();
-  renderDrums();
   if (redrawPanel) renderPanel();
   saveLocal();
 }
@@ -309,7 +347,7 @@ function commit({ redrawPanel = true } = {}) {
 // the cells actually changed (selection changes are not recorded).
 const undoStack = [], redoStack = [];
 let lastSnapshot = null;
-const snapshotCells = () => JSON.stringify({ cells: [...state.cells.values()], drums: state.drums });
+const snapshotCells = () => JSON.stringify({ cells: [...state.cells.values()] });
 
 function recordHistory() {
   const cur = snapshotCells();
@@ -325,14 +363,11 @@ function restoreCells(json) {
   const snap = JSON.parse(json);
   state.cells.clear();
   for (const c of snap.cells) state.cells.set(key(c.q, c.r), c);
-  state.drums = snap.drums;
   pruneSelection();
   lastSnapshot = json;
   if (engine) engine.sync(state.cells.values(), state);
   renderGrid();
   updateViewBox();
-  renderDrums();
-  syncDrumBar();
   renderPanel();
   saveLocal();
 }
@@ -1574,11 +1609,13 @@ function bindPanel() {
     catch (err) { setStatus(`Could not load: ${err.message}`); }
     $('loadFile').value = '';
   });
-  $('demo').addEventListener('click', () => { loadDemo(); state.view = null; commit(); });
+  $('demo').addEventListener('click', () => {
+    if (transport.playing) stop();
+    loadDemo(); state.view = null; syncSettingsUI(); commit();
+  });
   $('clear').addEventListener('click', () => {
     if (transport.playing) stop();
     state.cells.clear();
-    for (const tr of state.drums.tracks) tr.steps.fill(0);
     clearSelection();
     state.view = null;
     commit();
@@ -1605,16 +1642,14 @@ function bindPanel() {
 const TAB_KEY = 'hexseq.tab';
 // Bottom pane tabs: Synth 1-3, the drum sequencer, the drum sounds and the
 // shared effects. Everything but the drum sequencer lives in #synthPane.
-const BOTTOM_TABS = ['synth0', 'synth1', 'synth2', 'seq', 'drums', 'fx'];
-let bottomTab = 'seq';
+const BOTTOM_TABS = ['synth0', 'synth1', 'synth2', 'drums', 'fx'];
+let bottomTab = 'synth0';
 function showTab(name) {
   if (name === 'synth') name = 'synth0';       // older saved tab names
-  if (!BOTTOM_TABS.includes(name)) name = 'seq';
+  if (!BOTTOM_TABS.includes(name)) name = 'synth0';
   bottomTab = name;
   for (const b of document.querySelectorAll('.btab')) b.classList.toggle('active', b.dataset.btab === name);
-  const rackPane = name === 'seq' ? null : name.startsWith('synth') ? 'synth' : name;
-  $('drums').classList.toggle('synthtab', !!rackPane);
-  $('synthPane').hidden = !rackPane;
+  const rackPane = name.startsWith('synth') ? 'synth' : name;
   for (const el of document.querySelectorAll('[data-rackpane]')) el.hidden = el.dataset.rackpane !== rackPane;
   if (name.startsWith('synth')) synthUI?.select(+name.slice(5));
   try { localStorage.setItem(TAB_KEY, name); } catch { /* ignore */ }
@@ -1651,10 +1686,10 @@ function bindTabs() {
     $('output').value = 'internal';
     syncSynthTab();
   });
-  let saved = 'seq';
-  try { saved = localStorage.getItem(TAB_KEY) || 'seq'; } catch { /* ignore */ }
-  try { // 'drums' used to mean the drum sequencer tab
-    if (saved === 'drums' && !localStorage.getItem('hexseq.tab.v2')) saved = 'seq';
+  let saved = 'synth0';
+  try { saved = localStorage.getItem(TAB_KEY) || 'synth0'; } catch { /* ignore */ }
+  try { // the drum sequencer tab is gone ('seq'; before v2 also 'drums')
+    if (saved === 'seq' || (saved === 'drums' && !localStorage.getItem('hexseq.tab.v2'))) saved = 'synth0';
     localStorage.setItem('hexseq.tab.v2', '1');
   } catch { /* ignore */ }
   showTab(saved);
@@ -1871,7 +1906,7 @@ async function play() {
   if (!engine || transport.playing || transport.starting) return;
   engine.sync(state.cells.values(), state);
   if (![...state.cells.values()].some(c => c.start) && !engine.drumsAudible()) {
-    setStatus('Nothing to play: add a start cell (select a cell, press S) or some drum steps.');
+    setStatus('Nothing to play: add a start cell (select a cell, press S).');
     return;
   }
   ensureAudio();
@@ -1926,7 +1961,7 @@ function schedule() {
       transport.lastEventTime = Math.max(transport.lastEventTime, t);
       if (e.kind === EVENT_MIDI) {
         sendMidi(midiBytes(e), t);
-        if ((e.a & 0xF0) === 0x90 && e.c > 0 && (e.a & 0x0F) === state.drums.channel - 1)
+        if ((e.a & 0xF0) === 0x90 && e.c > 0 && (e.a & 0x0F) === DRUM_CH - 1)
           visQueue.push({ t, type: 'drum', note: e.b });
       } else if (e.kind === EVENT_ENTER) {
         visQueue.push({ t, type: 'enter', id: e.a, q: e.b, r: e.c, note: e.d, left: e.e, ch: e.f });
@@ -1979,190 +2014,22 @@ function setTempo(bpm) {
 }
 
 // ---------------------------------------------------------------------------
-// Drum matrix
+// Bottom pane: minimize / expand, and the drum lights shown when minimized
 
-const drumGrid = $('drumGrid');
-let drumPaint = null;     // { value } while dragging across cells
-let drumNowStep = -1;
-
-function renderDrums() {
-  const d = state.drums;
-  drumGrid.style.gridTemplateColumns = `110px 26px 64px repeat(${d.steps}, minmax(0, 1fr))`;
-  drumGrid.replaceChildren();
-  d.tracks.forEach((tr, ti) => {
-    const name = document.createElement('button');
-    name.className = 'dname';
-    name.textContent = tr.name;
-    name.title = `Note ${tr.note} — click to hear`;
-    name.addEventListener('click', () => auditionDrum(tr));
-
-    const mute = document.createElement('button');
-    mute.className = 'dmute' + (tr.mute ? ' on' : '');
-    mute.textContent = 'M';
-    mute.title = 'Mute';
-    mute.addEventListener('click', () => { tr.mute = !tr.mute; commit({ redrawPanel: false }); });
-
-    const level = document.createElement('input');
-    Object.assign(level, { type: 'range', min: 0, max: 127, value: tr.level, title: 'Level' });
-    level.className = 'dlevel';
-    level.addEventListener('input', () => { tr.level = +level.value; });
-    level.addEventListener('change', () => commit({ redrawPanel: false }));
-
-    drumGrid.append(name, mute, level);
-    for (let s = 0; s < d.steps; s++) {
-      const cell = document.createElement('div');
-      cell.className = 'dcell';
-      cell.dataset.track = ti;
-      cell.dataset.step = s;
-      if (s % 4 === 0 && s > 0) cell.classList.add('dsep');
-      if (Math.floor(s / 4) % 2 === 0) cell.classList.add('beat');
-      paintDrumCell(cell, tr.steps[s]);
-      drumGrid.appendChild(cell);
-    }
-  });
-  drumNowStep = -1;
-  renderDrumLeds();
-}
-
-function paintDrumCell(cell, v) {
-  cell.classList.toggle('on', v > 0 && v < 127);
-  cell.classList.toggle('accent', v >= 127);
-  const tr = state.drums.tracks[+cell.dataset.track];
-  cell.style.opacity = tr.mute && v > 0 ? 0.35 : '';
-}
-
-function setDrumStep(cell, value) {
-  const tr = state.drums.tracks[+cell.dataset.track];
-  tr.steps[+cell.dataset.step] = value;
-  paintDrumCell(cell, value);
-  if (engine) engine.syncDrums(state.drums); // hear it right away while playing
-}
+const DRUMS_MIN_KEY = 'hexseq.drumsMin';
 
 function bindDrums() {
-  drumGrid.addEventListener('pointerdown', e => {
-    const cell = e.target.closest('.dcell');
-    if (!cell || e.button !== 0) return;
-    e.preventDefault();
-    const cur = state.drums.tracks[+cell.dataset.track].steps[+cell.dataset.step];
-    let value;
-    if (e.shiftKey) value = cur >= 127 ? 100 : 127;
-    else value = cur > 0 ? 0 : 100;
-    drumPaint = { value };
-    setDrumStep(cell, value);
-  });
-  drumGrid.addEventListener('pointerover', e => {
-    if (!drumPaint) return;
-    const cell = e.target.closest('.dcell');
-    if (cell) setDrumStep(cell, drumPaint.value);
-  });
-  window.addEventListener('pointerup', () => {
-    if (!drumPaint) return;
-    drumPaint = null;
-    commit({ redrawPanel: false });
-  });
-
-  $('dEnabled').addEventListener('change', () => { state.drums.enabled = $('dEnabled').checked; commit({ redrawPanel: false }); });
-  $('dSteps').addEventListener('change', () => { state.drums.steps = +$('dSteps').value; commit({ redrawPanel: false }); });
-  $('dSwing').addEventListener('input', () => {
-    state.drums.swing = +$('dSwing').value;
-    $('oSwing').textContent = state.drums.swing + '%';
-    if (engine) engine.syncDrums(state.drums);
-  });
-  $('dSwing').addEventListener('change', () => commit({ redrawPanel: false }));
-  $('dChannel').addEventListener('change', () => {
-    state.drums.channel = clampInt($('dChannel').value, 1, 16, 10);
-    commit({ redrawPanel: false });
-  });
-  $('dBeats').addEventListener('click', openBeatDialog);
+  renderDrumLeds();
   $('dMin').addEventListener('click', () => setDrumsMinimized(!$('drums').classList.contains('minimized')));
   let min = false;
   try { min = localStorage.getItem(DRUMS_MIN_KEY) === '1'; } catch { /* ignore */ }
   setDrumsMinimized(min);
-  $('dClear').addEventListener('click', () => {
-    for (const tr of state.drums.tracks) tr.steps.fill(0);
-    commit({ redrawPanel: false });
-  });
-  syncDrumBar();
 }
 
-function syncDrumBar() {
-  const d = state.drums;
-  $('dEnabled').checked = d.enabled;
-  $('dSteps').value = String(d.steps);
-  $('dSwing').value = d.swing;
-  $('oSwing').textContent = d.swing + '%';
-  $('dChannel').value = d.channel;
-}
+const drumHits = {};        // drum id -> time of its last hit (performance.now seconds)
+let drumLeds = [];          // lights in the minimized pane
 
-let auditionOff = 0;
-function auditionDrum(tr) {
-  if (state.output === 'internal') ensureAudio();
-  const ch = state.drums.channel - 1, t = nowSec();
-  sendMidi([0x90 | ch, tr.note, 110], t);
-  clearTimeout(auditionOff);
-  auditionOff = setTimeout(() => sendMidi([0x80 | ch, tr.note, 0], nowSec()), 100);
-}
-
-// ---- Beats… popup -------------------------------------------------------------------
-function beatPreview(beat) {
-  // 16 x 7 dots, like a tiny drum matrix
-  const NS = 'http://www.w3.org/2000/svg';
-  const svgEl = document.createElementNS(NS, 'svg');
-  svgEl.setAttribute('viewBox', '0 0 160 70');
-  svgEl.classList.add('beatpreview');
-  for (let ti = 0; ti < 7; ti++) {
-    const steps = beatSteps(beat, ti);
-    for (let s = 0; s < 16; s++) {
-      const c = document.createElementNS(NS, 'rect');
-      Object.entries({ x: s * 10 + 1, y: ti * 10 + 1, width: 8, height: 8, rx: 2.5 })
-        .forEach(([k, v]) => c.setAttribute(k, v));
-      c.setAttribute('class', steps[s] >= 127 ? 'acc' : steps[s] > 0 ? 'on' : (Math.floor(s / 4) % 2 ? 'off' : 'off beat'));
-      svgEl.appendChild(c);
-    }
-  }
-  return svgEl;
-}
-
-function openBeatDialog() {
-  const grid = $('beatGrid');
-  if (!grid.children.length) {
-    for (const beat of BEATS) {
-      const b = document.createElement('button');
-      b.className = 'beatcard';
-      const name = document.createElement('b');
-      name.textContent = beat.name;
-      const bpm = document.createElement('small');
-      bpm.textContent = beat.bpm ? `${beat.bpm} BPM${beat.swing ? ` · swing ${beat.swing}%` : ''}` : 'clear all steps';
-      b.append(name, bpm, beatPreview(beat));
-      b.addEventListener('click', () => { applyBeat(beat); $('beatDialog').close(); });
-      grid.appendChild(b);
-    }
-  }
-  $('beatDialog').showModal();
-}
-
-function applyBeat(beat) {
-  state.drums.tracks.forEach((tr, ti) => {
-    const steps = beatSteps(beat, ti);
-    // 16 steps, repeated for 32-step mode
-    tr.steps = Array.from({ length: DRUM_STEP_SLOTS }, (_, i) => steps[i % 16]);
-  });
-  state.drums.swing = beat.swing;
-  if (beat.bpm && $('beatTempo').checked) setTempo(beat.bpm);
-  syncDrumBar();
-  commit({ redrawPanel: false });
-  setStatus(`Drums: ${beat.name}`);
-}
-
-// ---- minimized drum view: time + a light per track, no interaction -------------
-const DRUMS_MIN_KEY = 'hexseq.drumsMin';
-const drumHits = [];        // track index -> time of the last hit (performance.now seconds)
-let drumLeds = [];          // mini view lights
-let drumNames = [];         // name buttons in the full view
-
-function drumHit(note, now) {
-  state.drums.tracks.forEach((tr, i) => { if (tr.note === note) drumHits[i] = now; });
-}
+function drumHit(note, now) { drumHits[voiceForNote(note)] = now; }
 
 function setDrumsMinimized(min) {
   if (PLAY_MODE) min = true;
@@ -2175,24 +2042,24 @@ function setDrumsMinimized(min) {
 function renderDrumLeds() {
   const box = $('dLeds');
   box.replaceChildren();
-  drumLeds = state.drums.tracks.map(tr => {
+  drumLeds = DRUM_IDS.map(id => {
     const d = document.createElement('span');
-    d.className = 'dled' + (tr.mute ? ' muted' : '');
+    d.className = 'dled';
+    d.dataset.drum = id;
     const dot = document.createElement('i');
-    d.append(dot, tr.name);
+    d.append(dot, DRUM_NAMES[id]);
     box.appendChild(d);
     return d;
   });
-  drumNames = [...drumGrid.querySelectorAll('.dname')];
 }
 
 const fmtClock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 let lastTimeText = '';
 function updateDrumActivity(now) {
-  const flashing = i => now - (drumHits[i] ?? -9) < 0.11;
+  const flashing = id => now - (drumHits[id] ?? -9) < 0.11;
   const min = $('drums').classList.contains('minimized');
   if (min) {
-    drumLeds.forEach((d, i) => d.classList.toggle('on', flashing(i)));
+    drumLeds.forEach(d => d.classList.toggle('on', flashing(d.dataset.drum)));
     let text = '–';
     if (transport.playing && engine) {
       const tick = Math.max(0, timeToTick(now));
@@ -2200,24 +2067,9 @@ function updateDrumActivity(now) {
       const beat = Math.floor((tick % (engine.ppq * 4)) / engine.ppq) + 1;
       const six = Math.floor((tick % engine.ppq) / (engine.ppq / 4)) + 1;
       text = `${bar}.${beat}.${six}  ${fmtClock(Math.max(0, now - transport.anchorTime))}`;
-    } else if (!state.drums.enabled) text = 'off';
+    }
     if (text !== lastTimeText) { $('dTime').textContent = text; lastTimeText = text; }
-  } else {
-    drumNames.forEach((b, i) => b.classList.toggle('hit', flashing(i)));
   }
-}
-
-// Highlights the step column that is sounding now.
-function updateDrumPosition() {
-  let step = -1;
-  if (transport.playing && engine && state.drums.enabled) {
-    const tick = timeToTick(nowSec());
-    if (tick >= 0) step = Math.floor(tick / (engine.ppq / 4)) % state.drums.steps;
-  }
-  if (step === drumNowStep) return;
-  drumNowStep = step;
-  for (const c of drumGrid.querySelectorAll('.dcell.now')) c.classList.remove('now');
-  if (step >= 0) for (const c of drumGrid.querySelectorAll(`.dcell[data-step="${step}"]`)) c.classList.add('now');
 }
 
 // ---------------------------------------------------------------------------
@@ -2233,7 +2085,6 @@ function frame() {
     playheadsDirty = true;
   }
   if (playheadsDirty) { renderPlayheads(); playheadsDirty = false; }
-  updateDrumPosition();
   updateDrumActivity(now);
   requestAnimationFrame(frame);
 }
@@ -2295,7 +2146,6 @@ async function openSharedFromUrl() {
   if (PLAY_MODE) {
     try { deserialize(data); } catch (err) { showToast(`Couldn't open the shared pattern: ${err.message}`); return false; }
     syncSettingsUI();
-    syncDrumBar();
     commit();
     viewTouched = false;
     fitView({ save: false });
@@ -2312,7 +2162,6 @@ async function openSharedFromUrl() {
   }
   clearShareFragment();
   syncSettingsUI();
-  syncDrumBar();
   commit();
   fitView();
   showToast('Opened a shared creation.', 'Restore my previous pattern', restoreBackup);
@@ -2326,7 +2175,6 @@ function restoreBackup() {
     if (transport.playing) stop();
     deserialize(JSON.parse(raw));
     syncSettingsUI();
-    syncDrumBar();
     commit();
     updateViewBox();
     setStatus('Your previous pattern is back.');
@@ -2371,7 +2219,6 @@ async function boot() {
   bindShare();
   renderGrid();
   updateViewBox();
-  renderDrums();
   renderPanel();
   requestAnimationFrame(frame);
   if (PLAY_MODE) setupPlayView();

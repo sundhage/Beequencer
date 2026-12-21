@@ -48,31 +48,20 @@
       <div class="playnote">Listen-only on phones · edit on a computer · <a id="editAnyway" href="?edit">Open editor</a></div>
       <section class="drums" id="drums">
         <div class="drumbar">
-          <button id="dMin" class="dkeep dmin" title="Minimize / expand the drum sequencer">▾</button>
+          <button id="dMin" class="dkeep dmin" title="Minimize / expand the bottom pane">▾</button>
           <span class="btabs dkeep">
-            <button class="btab synthbtab" data-btab="synth0" style="--synth:#ffcc33"><span class="led"></span>Synth 1<small></small></button>
-            <button class="btab synthbtab" data-btab="synth1" style="--synth:#4fd1c5"><span class="led"></span>Synth 2<small></small></button>
-            <button class="btab synthbtab" data-btab="synth2" style="--synth:#f687b3"><span class="led"></span>Synth 3<small></small></button>
-            <button class="btab active" data-btab="seq">Drum sequencer</button>
-            <button class="btab" data-btab="drums"><span class="led"></span>Drums</button>
+            <button class="btab synthbtab active" data-btab="synth0" style="--synth:#ffd000"><span class="led"></span>Synth 1<small></small></button>
+            <button class="btab synthbtab" data-btab="synth1" style="--synth:#00f0d8"><span class="led"></span>Synth 2<small></small></button>
+            <button class="btab synthbtab" data-btab="synth2" style="--synth:#ff3fa4"><span class="led"></span>Synth 3<small></small></button>
+            <button class="btab synthbtab drumbtab" data-btab="drums" style="--synth:#ff5a1f"><span class="led"></span>Drums</button>
             <button class="btab" data-btab="fx">FX</button>
           </span>
           <div id="drumMini" class="drummini">
             <span id="dTime" class="dtime">–</span>
             <div id="dLeds" class="dleds"></div>
           </div>
-          <span class="rowbreak dctl"></span>
-          <label class="check dctl"><input id="dEnabled" type="checkbox"> on</label>
-          <label class="dctl" title="Steps in the pattern"><select id="dSteps"><option value="8">8 steps</option><option value="16">16 steps</option><option value="32">32 steps</option></select></label>
-          <label class="dctl">Swing <input id="dSwing" type="range" min="0" max="100"><output id="oSwing"></output></label>
-          <label class="dctl">Ch <input id="dChannel" type="number" min="1" max="16"></label>
-          <span class="spacer dctl"></span>
-          <span class="hint dctl tip" title="Click a step to toggle it · Shift+click: accent · drag to paint">ⓘ</span>
-          <button class="dctl" id="dBeats" title="Choose a basic beat">Beats…</button>
-          <button id="dClear" class="danger dctl">Clear</button>
         </div>
-        <div id="drumGrid" class="drumgrid"></div>
-        <div id="synthPane" class="synthpane" hidden>
+        <div id="synthPane" class="synthpane">
         <div id="synthOutNote" class="hint multi" hidden>
           Output is not set to the internal synth, so the sequencer isn't playing it.
           <button id="useInternal">Use internal synth</button>
@@ -203,16 +192,6 @@
       </div>
     </aside>
   </main>
-
-  <dialog id="beatDialog" class="beatdialog">
-    <form method="dialog" class="beathead">
-      <h2>Choose a beat</h2>
-      <label class="check"><input id="beatTempo" type="checkbox"> also set the tempo</label>
-      <button value="cancel" class="x" title="Close (Esc)">×</button>
-    </form>
-    <p class="hint small">Replaces the drum steps and swing (undo with Ctrl+Z). Track sounds, levels and mutes stay as they are.</p>
-    <div id="beatGrid" class="beatgrid"></div>
-  </dialog>
 
   <dialog id="shareDialog" class="beatdialog sharedialog">
     <form method="dialog" class="beathead">

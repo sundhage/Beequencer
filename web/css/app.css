@@ -438,7 +438,6 @@ body.playmode .btngroup { display: none !important; }
 .btab:first-child { border-radius: 999px 0 0 999px; }
 .btab:last-child { border-radius: 0 999px 999px 0; }
 .btab.active { background: var(--honey); border-color: var(--honey); color: #2a2116; }
-.drums.synthtab .drumbar > .dctl, .drums.synthtab #drumGrid { display: none; }
 .drums.minimized #synthPane { display: none; }
 .drums.minimized .btab:not(.active) { display: none; }
 .drums.minimized .btab.active { border-radius: 999px; background: transparent; color: var(--text); border-color: var(--line); }
@@ -471,8 +470,6 @@ body.playmode .btabs { display: none !important; }
 .btab small:empty { display: none; }
 .btab.synthbtab.active { background: var(--synth); border-color: var(--synth); }
 .btab.active small { color: #2a2116; opacity: 0.75; }
-.btab[data-btab="seq"] { margin-left: 10px; border-radius: 999px 0 0 999px; }
-.btab[data-btab="synth2"] { border-radius: 0 999px 999px 0; }
 .drums.minimized .btab.active small { color: var(--muted); }
 
 /* drums and FX panes */
@@ -528,3 +525,6 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 .hex.cell.start:not(.sel):not(.primary):not(.conflict) { stroke: #fff6e0; stroke-width: 3; stroke-opacity: 0.9; }
 .startcore { fill-opacity: 0.3; pointer-events: none; }
 .labels .mode.key { font-size: 9.5px; letter-spacing: 0; font-weight: 800; }
+/* one tab group: Synth 1-3, Drums (each in its cells' colour), FX */
+.btab.synthbtab.active { color: #1a1206; }
+.btab .led.on { background: var(--synth, var(--honey)); }

@@ -86,33 +86,21 @@ split into slices of their colours. Cells light up in the colour of each playhea
 that passes. Every Play starts from the saved sounds, and Stop goes back to them,
 whatever the cells changed on the way.
 
-## Drum sequencer
+## Drums in older patterns
 
-A plain step sequencer under the hex grid, on the same clock, so you can feel
-the pulse. Seven tracks (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash)
-× 8/16/32 steps of 1/16.
+Earlier versions had a separate drum step sequencer under the grid. It is gone;
+drums are made with drum cells now. Opening an older pattern turns its beat into
+a loop of drum cells (one 1/16 cell per step, in two rows below the other cells,
+starting from a channel-10 start cell). Muted tracks are left out; accents, track
+levels and swing don't carry over.
 
-- Click a step to turn it on or off; Shift+click for an accent; drag to paint.
-  Click a track name to hear it.
-- Per track: mute (M) and level. For the pattern: swing (delays every second
-  16th by up to half a step), steps, MIDI channel.
-- **Beats…** opens a popup with basic beats (House, Techno, Trance, Disco, UK
-  Garage, Breakbeat, Electro, Drum & Bass, Hip-hop, Trap, Reggaeton, Funk, Rock,
-  Empty), each with a preview and a suggested tempo. Choosing one replaces the
-  drum steps and swing (undoable); tick *also set the tempo* to use its BPM.
-  **Clear** empties the pattern.
-- **▾ / ▸** minimizes the bottom pane (whichever tab is open) to one row that shows the playback
-  position (bar.beat.sixteenth and minutes:seconds) and a light per track that
-  flashes on every hit. The minimized row can't be edited; expand it to make
-  changes (clicking the tab also expands it). The setting is remembered. In the full view, track names flash on
-  hits too.
-- The drums are rendered by the C++ engine and sent as MIDI on channel 10 with
-  GM notes (36 kick, 38 snare, 39 clap, 42/46 hats, 37 perc, 49 crash), so they
-  can drive any drum machine. Don't put the melodic channel on 10 as well.
-- The test synth plays channel 10 as a synthesized drum kit (closed hat chokes
-  the open hat), with pads that light up on each hit and a kit volume.
-- Drums play even without start cells, and while they have steps the transport
-  doesn't stop by itself. Drum edits are saved with the pattern and are undoable.
+The drums are sent as MIDI on channel 10 with GM notes (36 kick, 38 snare, 39
+clap, 42/46 hats, 37 perc, 49 crash), so they can drive any drum machine. The
+internal kit is synthesized (the closed hat chokes the open hat).
+
+**▾ / ▸** minimizes the bottom pane to one row that shows the playback position
+(bar.beat.sixteenth and minutes:seconds) and a light per drum that flashes on every
+hit. Clicking the tab expands it again. The setting is remembered.
 
 ## Channels and synths
 
@@ -203,15 +191,14 @@ the built-in synth still does.
 
 ### Bottom pane
 
-The bottom pane has the tabs **Synth 1 · Synth 2 · Synth 3 · Drum sequencer ·
-Drums · FX**. The right panel is only for the selected cell (**▸** at its top
+The bottom pane has the tabs **Synth 1 · Synth 2 · Synth 3 · Drums · FX**, each
+synth and the drums in the colour of their cells. The right panel is only for the selected cell (**▸** at its top
 shrinks it to a thin strip, **◂** brings it back; remembered).
 
 - **Synth 1–3**: one tab per synth (MIDI channels 1–3), each with its activity
   light and preset name. The cards sit side by side (scroll sideways): the sound
   with its presets, **CC mapping**, live meters, an on-screen keyboard and a MIDI
   log. You can tweak the sound while the pattern plays.
-- **Drum sequencer**: the step matrix (see Drums above).
 - **Drums**: the drum kit: pads, kit volume and sends, and a card per drum with
   its own **level, pitch, decay, tone and pan**, plus punch, click and drive on the
   kick, body and snappy on the snare, spread on the clap and click on the perc.
