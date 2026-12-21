@@ -50,19 +50,24 @@
         <div class="drumbar">
           <button id="dMin" class="dkeep dmin" title="Minimize / expand the drum sequencer">▾</button>
           <span class="btabs dkeep">
-            <button class="btab active" data-btab="drums">Drums</button>
-            <button class="btab" data-btab="synth">Synth</button>
+            <button class="btab synthbtab" data-btab="synth0" style="--synth:#ffcc33"><span class="led"></span>Synth 1<small></small></button>
+            <button class="btab synthbtab" data-btab="synth1" style="--synth:#4fd1c5"><span class="led"></span>Synth 2<small></small></button>
+            <button class="btab synthbtab" data-btab="synth2" style="--synth:#f687b3"><span class="led"></span>Synth 3<small></small></button>
+            <button class="btab active" data-btab="seq">Drum sequencer</button>
+            <button class="btab" data-btab="drums"><span class="led"></span>Drums</button>
+            <button class="btab" data-btab="fx">FX</button>
           </span>
           <div id="drumMini" class="drummini">
             <span id="dTime" class="dtime">–</span>
             <div id="dLeds" class="dleds"></div>
           </div>
+          <span class="rowbreak dctl"></span>
           <label class="check dctl"><input id="dEnabled" type="checkbox"> on</label>
-          <label class="dctl">Steps <select id="dSteps"><option>8</option><option>16</option><option>32</option></select></label>
+          <label class="dctl" title="Steps in the pattern"><select id="dSteps"><option value="8">8 steps</option><option value="16">16 steps</option><option value="32">32 steps</option></select></label>
           <label class="dctl">Swing <input id="dSwing" type="range" min="0" max="100"><output id="oSwing"></output></label>
           <label class="dctl">Ch <input id="dChannel" type="number" min="1" max="16"></label>
           <span class="spacer dctl"></span>
-          <span class="hint dctl">Shift+click: accent · drag to paint</span>
+          <span class="hint dctl tip" title="Click a step to toggle it · Shift+click: accent · drag to paint">ⓘ</span>
           <button class="dctl" id="dBeats" title="Choose a basic beat">Beats…</button>
           <button id="dClear" class="danger dctl">Clear</button>
         </div>
@@ -73,10 +78,12 @@
           <button id="useInternal">Use internal synth</button>
         </div>
         <div id="synthStart">
-          <p class="hint">The internal synth starts with the audio, on the first Play or note preview.</p>
+          <p class="hint">The synths and drums start with the audio, on the first Play or note preview.</p>
           <button id="startSynth" class="primary">Start audio</button>
         </div>
-        <div id="synthUI" class="synthpanel"></div>
+        <div id="synthUI" class="synthpanel" data-rackpane="synth"></div>
+        <div id="drumUI" class="synthpanel" data-rackpane="drums" hidden></div>
+        <div id="fxUI" class="synthpanel" data-rackpane="fx" hidden></div>
         </div>
       </section>
     </div>

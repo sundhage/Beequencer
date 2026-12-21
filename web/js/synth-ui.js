@@ -1,108 +1,22 @@
-// Controls for a SynthRack: Synth 1 | 2 | 3 selector, presets, all sound
-// parameters of the selected synth (in collapsible sections), live meters and a
-// keyboard, the drum kit, global effects and a MIDI log. Used by the standalone
-// synth page and by the sequencer's Synth tab. Saving is up to the caller:
-// onChange(settings) gets the rack's full settings after every change.
+// Controls for a SynthRack, in three panes (the sequencer's bottom-pane tabs):
+//  - synth: the selected synth (Synth 1 | 2 | 3 tabs call select()): presets,
+//    all sound parameters, CC mappings, live meters, a keyboard and a MIDI log
+//  - drums: the drum kit: pads, kit level and sends, and every drum's sound
+//  - fx:    the effects all synths and the drums share
+// Saving is up to the caller: onChange(settings) gets the rack's full settings
+// after every change.
 
 import { DRUM_VOICES } from './drums.js';
-import { RACK_SIZE, WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, DEFAULT_PARAMS, presetParams } from './synth.js';
+import { DEFAULT_PARAMS, FX_DEFAULTS, presetParams, normalizeCCMap } from './synth.js';
 import { FACTORY_PRESETS, loadUserPresets, saveUserPreset, deleteUserPreset } from './presets.js';
+import { SYNTH_SECTIONS, FX_SECTIONS, KIT_ITEMS, DRUM_SPECS, DRUM_DEFAULTS, MAPPABLE, BUILTIN_CCS } from './synth-params.js';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
 export const SYNTH_COLORS = ['#ffcc33', '#4fd1c5', '#f687b3'];
 
-// ---- formatting helpers ------------------------------------------------------
-const ms = v => (v >= 1 ? `${v.toFixed(2)}s` : `${Math.round(v * 1000)}ms`);
-const hz = v => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`);
-const pct = v => `${Math.round(v * 100)}%`;
-const num = d => v => (+v).toFixed(d);
-const cents = v => `${Math.round(v)}c`;
-const semis = v => (v > 0 ? `+${v}` : `${v}`) + 'st';
-const panFmt = v => (Math.abs(v) < 0.02 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
-
-// [key, label, min, max, step, format, scale] or [key, label, 'select', options]
-const SECTIONS = [
-  { title: 'Oscillators', items: [
-    ['wave', 'Osc 1', 'select', WAVES],
-    ['wave2', 'Osc 2', 'select', WAVES],
-    ['osc2Semi', 'Osc 2 pitch', -24, 24, 1, semis],
-    ['detune', 'Detune', 0, 50, 0.5, cents],
-    ['oscMix', 'Osc 1 ↔ 2', 0, 1, 0.01, v => (v < 0.5 ? `1 · ${pct(v * 2)}` : v > 0.5 ? `${pct((1 - v) * 2)} · 2` : 'both')],
-    ['oscLevel', 'Osc level', 0, 1, 0.01, pct],
-    ['subLevel', 'Sub −1 oct', 0, 1, 0.01, pct],
-    ['noiseLevel', 'Noise', 0, 1, 0.01, pct],
-  ] },
-  { title: 'Filter', items: [
-    ['filterType', 'Type', 'select', FILTER_TYPES],
-    ['cutoff', 'Cutoff', 40, 16000, 0, hz, 'log'],
-    ['resonance', 'Resonance', 0.1, 20, 0.1, num(1)],
-    ['envAmount', 'Env amount', 1, 10, 0.1, v => `×${(+v).toFixed(1)}`],
-    ['keyTrack', 'Key track', 0, 1, 0.01, pct],
-    ['velToFilter', 'Velocity', 0, 1, 0.01, pct],
-  ] },
-  { title: 'Filter envelope', items: [
-    ['fAttack', 'Attack', 0.001, 4, 0, ms, 'log'],
-    ['fDecay', 'Decay', 0.01, 4, 0, ms, 'log'],
-    ['fSustain', 'Sustain', 0, 1, 0.01, pct],
-    ['fRelease', 'Release', 0.01, 5, 0, ms, 'log'],
-  ] },
-  { title: 'Amp envelope', items: [
-    ['attack', 'Attack', 0.001, 4, 0, ms, 'log'],
-    ['decay', 'Decay', 0.01, 4, 0, ms, 'log'],
-    ['sustain', 'Sustain', 0, 1, 0.01, pct],
-    ['release', 'Release', 0.01, 5, 0, ms, 'log'],
-    ['velToAmp', 'Velocity', 0, 1, 0.01, pct],
-  ] },
-  { title: 'LFO', items: [
-    ['lfoShape', 'Shape', 'select', LFO_SHAPES],
-    ['vibratoRate', 'Rate', 0.05, 20, 0, v => `${(+v).toFixed(2)}Hz`, 'log'],
-    ['lfoPitch', 'Vibrato', 0, 100, 1, cents],
-    ['vibratoDepth', 'Mod wheel vib.', 0, 200, 1, cents],
-    ['lfoFilter', 'Filter', 0, 4800, 10, cents],
-    ['lfoAmp', 'Tremolo', 0, 1, 0.01, pct],
-  ] },
-  { title: 'Voice', items: [
-    ['glide', 'Glide', 0, 1, 0.005, v => (v <= 0 ? 'off' : ms(v))],
-    ['drive', 'Drive', 0, 1, 0.01, pct],
-    ['bendRange', 'Bend range', 1, 12, 1, v => `±${v}st`],
-  ] },
-  { title: 'Output', items: [
-    ['level', 'Level', 0, 1.5, 0.01, pct],
-    ['pan', 'Pan', -1, 1, 0.01, panFmt],
-    ['reverbSend', 'Reverb send', 0, 1, 0.01, pct],
-    ['delaySend', 'Delay send', 0, 1, 0.01, pct],
-  ] },
-];
-
-const FX_ITEMS = [
-  { title: 'Reverb', items: [
-    ['reverbSize', 'Size', 0.3, 8, 0.1, v => `${(+v).toFixed(1)}s`],
-    ['reverbDamp', 'Damping', 500, 16000, 0, hz, 'log'],
-    ['reverbReturn', 'Return', 0, 1.5, 0.01, pct],
-  ] },
-  { title: 'Delay', items: [
-    ['delayDiv', 'Time', 'select', Object.keys(DELAY_DIVS)],
-    ['delayFeedback', 'Feedback', 0, 0.9, 0.01, pct],
-    ['delayTone', 'Tone', 500, 12000, 0, hz, 'log'],
-    ['delayReturn', 'Return', 0, 1.5, 0.01, pct],
-    ['pingPong', 'Ping-pong', 'check'],
-  ] },
-  { title: 'Master', items: [
-    ['masterVolume', 'Volume', 0, 1.5, 0.01, pct],
-  ] },
-];
-
-const KIT_ITEMS = [
-  ['kitVolume', 'Kit volume', 0, 1.5, 0.01, pct],
-  ['kitReverb', 'Reverb send', 0, 1, 0.01, pct],
-  ['kitDelay', 'Delay send', 0, 1, 0.01, pct],
-];
-
-const TEMPLATE = `
-  <div class="rackpick" data-r="pick"></div>
-
-  <section class="card">
+const SYNTH_TEMPLATE = `
+  <section class="card soundcard">
     <h3 data-r="soundTitle">Sound</h3>
     <div class="presetrow">
       <select data-r="preset" title="Preset"></select>
@@ -110,6 +24,13 @@ const TEMPLATE = `
       <button data-r="delPreset" title="Delete this preset (your own presets only)">Delete</button>
     </div>
     <div data-r="sections"></div>
+  </section>
+
+  <section class="card ccmap">
+    <h3 data-r="ccTitle">CC mapping</h3>
+    <p class="hint small">A mapped CC sets that parameter across its whole range, whether it comes from a cell or the Play card. Mapping CC 1, 7, 64 or 74 replaces its usual job.</p>
+    <div data-r="ccRows" class="ccrows"></div>
+    <button data-r="ccAdd">+ Add mapping</button>
   </section>
 
   <section class="card">
@@ -134,25 +55,25 @@ const TEMPLATE = `
     <div class="ctl"><span>Velocity</span><input data-r="manVel" type="range" min="1" max="127" value="100"><output data-r="oManVel">100</output></div>
   </section>
 
-  <section class="card">
-    <h3>Effects (all synths + drums)</h3>
-    <div data-r="fx"></div>
-  </section>
-
-  <section class="card">
-    <h3>Drums (MIDI channel 10)</h3>
-    <div data-r="pads" class="pads"></div>
-    <div data-r="kit"></div>
-  </section>
-
   <section class="card logcard">
     <h3>MIDI log</h3>
     <div data-r="log" class="log"></div>
   </section>
 `;
 
-// One control row; returns { set(value) } to show a value.
-function makeControl(spec, onInput, onCommit) {
+const DRUMS_TEMPLATE = `
+  <section class="card kitcard">
+    <h3>Kit (MIDI channel 10)</h3>
+    <div data-r="pads" class="pads"></div>
+    <div data-r="kit"></div>
+    <button data-r="kitReset" title="All drum sounds back to the original kit (levels and sends stay)">Reset drum sounds</button>
+  </section>
+  <div data-r="voices" class="voicecards"></div>
+`;
+
+// One control row; returns { row, set(value) }. defaultOf(key) gives the value a
+// double-click on a slider goes back to.
+function makeControl(spec, onInput, onCommit, defaultOf = k => DEFAULT_PARAMS[k]) {
   const [key, label, a, b, step, fmt, scale] = spec;
   const row = document.createElement('div');
   row.className = 'ctl';
@@ -183,7 +104,7 @@ function makeControl(spec, onInput, onCommit) {
   inp.type = 'range';
   const out = document.createElement('output');
   if (log) Object.assign(inp, { min: 0, max: 1000, step: 1 });
-  else Object.assign(inp, { min, max, step });
+  else Object.assign(inp, { min, max, step: step || 'any' });
   const toValue = x => (log ? min * Math.pow(max / min, x / 1000) : x);
   const toSlider = v => (log ? (1000 * Math.log(Math.max(min, v) / min)) / Math.log(max / min) : v);
   inp.addEventListener('input', () => {
@@ -194,7 +115,7 @@ function makeControl(spec, onInput, onCommit) {
   });
   inp.addEventListener('change', onCommit);
   inp.addEventListener('dblclick', () => { // double-click: back to the default
-    const d = DEFAULT_PARAMS[key];
+    const d = defaultOf(key);
     if (d === undefined) return;
     inp.value = toSlider(d); out.textContent = fmt(d); onInput(key, d); onCommit();
   });
@@ -212,32 +133,26 @@ function makeSection(title, open = true) {
   return d;
 }
 
-export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
-  root.innerHTML = TEMPLATE;
-  const R = name => root.querySelector(`[data-r="${name}"]`);
+function card(title, cls = '') {
+  const c = document.createElement('section');
+  c.className = `card ${cls}`.trim();
+  const h = document.createElement('h3');
+  h.textContent = title;
+  c.appendChild(h);
+  return c;
+}
+
+// roots: { synth, drums, fx } elements to fill
+export function mountSynthUI(roots, rack, { onActivity, onChange } = {}) {
+  roots.synth.innerHTML = SYNTH_TEMPLATE;
+  roots.drums.innerHTML = DRUMS_TEMPLATE;
+  roots.fx.innerHTML = '';
+  const R = name => roots.synth.querySelector(`[data-r="${name}"]`);
+  const D = name => roots.drums.querySelector(`[data-r="${name}"]`);
   const ctx = rack.ctx;
   let sel = 0;
   const synth = () => rack.synths[sel];
   const changed = () => onChange?.(rack.getSettings());
-
-  // ---- synth selector -----------------------------------------------------------
-  const pickButtons = [], leds = [];
-  for (let i = 0; i < RACK_SIZE; i++) {
-    const b = document.createElement('button');
-    b.className = 'rackbtn';
-    b.style.setProperty('--synth', SYNTH_COLORS[i]);
-    const led = document.createElement('span');
-    led.className = 'led';
-    const name = document.createElement('span');
-    name.textContent = `Synth ${i + 1}`;
-    const sub = document.createElement('small');
-    sub.dataset.presetLabel = i;
-    b.append(led, name, sub);
-    b.addEventListener('click', () => select(i));
-    R('pick').appendChild(b);
-    pickButtons.push(b);
-    leds.push(led);
-  }
 
   // ---- sound sections -----------------------------------------------------------
   const controls = new Map();
@@ -248,8 +163,8 @@ export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
   };
   const onParam = (key, v) => { synth().setParam(key, v); };
   const onParamCommit = () => { markEdited(); changed(); };
-  SECTIONS.forEach((sec, i) => {
-    const d = makeSection(sec.title, i < 3 || sec.title === 'Amp envelope' || sec.title === 'Output');
+  SYNTH_SECTIONS.forEach(sec => {
+    const d = makeSection(sec.title);
     for (const spec of sec.items) {
       const c = makeControl(spec, onParam, onParamCommit);
       d.appendChild(c.row);
@@ -277,10 +192,6 @@ export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
     presetSel.value = !known ? '__current'
       : FACTORY_PRESETS.some(p => p.name === current) ? `f:${current}` : `u:${current}`;
     R('delPreset').disabled = !user.some(p => p.name === current);
-    for (let i = 0; i < RACK_SIZE; i++) {
-      const lab = root.querySelector(`[data-preset-label="${i}"]`);
-      if (lab) lab.textContent = rack.presetNames[i] || `ch ${i + 1}`;
-    }
   }
   presetSel.addEventListener('change', () => {
     const v = presetSel.value;
@@ -317,23 +228,125 @@ export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
     changed();
   });
 
-  // ---- global effects & drum kit ----------------------------------------------------
-  const fxControls = new Map();
-  for (const sec of FX_ITEMS) {
-    const d = makeSection(sec.title);
-    for (const spec of sec.items) {
-      const c = makeControl(spec, (k, v) => rack.setFx(k, v), changed);
-      d.appendChild(c.row);
-      fxControls.set(spec[0], c);
+  // ---- CC mapping -------------------------------------------------------------------
+  let learning = -1; // index of the mapping row waiting for a CC
+  const ccRows = R('ccRows');
+  const setMap = list => { synth().ccMap = normalizeCCMap(list); };
+  function renderCCMap() {
+    const map = synth().ccMap;
+    ccRows.replaceChildren();
+    if (!map.length) {
+      const p = document.createElement('p');
+      p.className = 'hint small';
+      p.textContent = 'No mappings yet.';
+      ccRows.appendChild(p);
     }
-    R('fx').appendChild(d);
+    map.forEach((m, i) => {
+      const row = document.createElement('div');
+      row.className = 'ccrow';
+      const cc = document.createElement('input');
+      cc.type = 'number'; cc.min = 0; cc.max = 119; cc.value = m.cc;
+      cc.title = BUILTIN_CCS[m.cc] ? `CC ${m.cc} normally: ${BUILTIN_CCS[m.cc]}` : `CC ${m.cc}`;
+      cc.addEventListener('change', () => {
+        const v = Math.max(0, Math.min(119, Math.round(+cc.value || 0)));
+        const list = synth().ccMap.map(x => ({ ...x })); list[i].cc = v; setMap(list); renderCCMap(); changed();
+      });
+      const learn = document.createElement('button');
+      learn.textContent = learning === i ? 'Move a CC…' : 'Learn';
+      learn.className = learning === i ? 'learning' : '';
+      learn.title = 'Map the next CC that reaches this synth (from a cell or the Play card)';
+      learn.addEventListener('click', () => { learning = learning === i ? -1 : i; renderCCMap(); });
+      const param = document.createElement('select');
+      param.add(new Option('— parameter —', ''));
+      for (const g of MAPPABLE) {
+        const og = document.createElement('optgroup'); og.label = g.title;
+        for (const [key, label] of g.items) og.appendChild(new Option(label, key));
+        param.appendChild(og);
+      }
+      param.value = m.param;
+      param.addEventListener('change', () => {
+        const list = synth().ccMap.map(x => ({ ...x })); list[i].param = param.value; setMap(list); changed();
+      });
+      const del = document.createElement('button');
+      del.className = 'x'; del.textContent = '×'; del.title = 'Remove this mapping';
+      del.addEventListener('click', () => {
+        const list = synth().ccMap.filter((_, j) => j !== i);
+        if (learning === i) learning = -1;
+        setMap(list); renderCCMap(); changed();
+      });
+      const lab = document.createElement('span');
+      lab.className = 'cclabel'; lab.textContent = 'CC';
+      row.append(lab, cc, learn, param, del);
+      ccRows.appendChild(row);
+    });
   }
+  R('ccAdd').addEventListener('click', () => {
+    const used = new Set(synth().ccMap.map(m => m.cc));
+    let cc = 20; while (used.has(cc) && cc < 119) cc++;   // 20-31 are commonly free
+    setMap([...synth().ccMap, { cc, param: '' }]);
+    renderCCMap();
+    changed();
+  });
+
+  // ---- effects pane -------------------------------------------------------------------
+  const fxControls = new Map();
+  for (const sec of FX_SECTIONS) {
+    const c = card(sec.title, 'fxcard');
+    for (const spec of sec.items) {
+      const ctl = makeControl(spec, (k, v) => rack.setFx(k, v), changed, k => FX_DEFAULTS[k]);
+      c.appendChild(ctl.row);
+      fxControls.set(spec[0], ctl);
+    }
+    roots.fx.appendChild(c);
+  }
+
+  // ---- drums pane ---------------------------------------------------------------------
+  const play = bytes => rack.handleMidi(bytes);
   const kitControls = new Map();
+  const kitDefaults = { kitVolume: 0.8, kitReverb: 0.08, kitDelay: 0 };
   for (const spec of KIT_ITEMS) {
-    const c = makeControl(spec, (k, v) => rack.setKit(k, v), changed);
-    R('kit').appendChild(c.row);
+    const c = makeControl(spec, (k, v) => rack.setKit(k, v), changed, k => kitDefaults[k]);
+    D('kit').appendChild(c.row);
     kitControls.set(spec[0], c);
   }
+  const pads = new Map(), voiceTitles = new Map();
+  const drumVel = () => +R('manVel').value;
+  for (const v of DRUM_VOICES) {
+    const b = document.createElement('button');
+    b.className = 'pad';
+    b.textContent = v.name;
+    b.title = `Note ${v.note}`;
+    b.addEventListener('pointerdown', () => play([0x99, v.note, drumVel()]));
+    D('pads').appendChild(b);
+    pads.set(v.id, [b]);
+  }
+  const voiceControls = new Map(); // `${id}.${key}` -> control
+  for (const v of DRUM_VOICES) {
+    const c = card('', 'voicecard');
+    const h = c.querySelector('h3');
+    const hit = document.createElement('button');
+    hit.className = 'pad voicehit';
+    hit.textContent = `▶ ${v.name}`;
+    hit.title = `Play (note ${v.note}). Double-click a slider to reset it.`;
+    hit.addEventListener('pointerdown', () => play([0x99, v.note, drumVel()]));
+    h.replaceWith(hit);
+    pads.get(v.id).push(hit);
+    voiceTitles.set(v.id, hit);
+    for (const spec of DRUM_SPECS[v.id]) {
+      const ctl = makeControl(spec,
+        (k, val) => rack.drums.setVoiceParam(v.id, k, val),
+        () => { changed(); play([0x99, v.note, drumVel()]); },
+        k => DRUM_DEFAULTS[v.id][k]);
+      c.appendChild(ctl.row);
+      voiceControls.set(`${v.id}.${spec[0]}`, ctl);
+    }
+    D('voices').appendChild(c);
+  }
+  D('kitReset').addEventListener('click', () => {
+    rack.drums.setParams(null);
+    refresh();
+    changed();
+  });
 
   function refresh() {
     const p = synth().params;
@@ -341,33 +354,26 @@ export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
     const s = rack.getSettings();
     for (const [k, c] of fxControls) c.set(s.fx[k]);
     for (const [k, c] of kitControls) c.set(s[k]);
+    for (const [path, c] of voiceControls) {
+      const [id, key] = path.split('.');
+      c.set(s.kit[id][key]);
+    }
     refreshPresetUI();
+    renderCCMap();
   }
 
   function select(i) {
-    sel = i;
-    pickButtons.forEach((b, j) => b.classList.toggle('active', j === i));
-    root.style.setProperty('--synth', SYNTH_COLORS[i]);
-    R('soundTitle').textContent = `Sound · Synth ${i + 1}`;
-    R('liveTitle').textContent = `Live · Synth ${i + 1}`;
-    R('playTitle').textContent = `Play · Synth ${i + 1} (ch ${i + 1})`;
+    sel = Math.max(0, Math.min(rack.synths.length - 1, i | 0));
+    learning = -1;
+    roots.synth.style.setProperty('--synth', SYNTH_COLORS[sel]);
+    R('soundTitle').textContent = `Sound · Synth ${sel + 1}`;
+    R('ccTitle').textContent = `CC mapping · Synth ${sel + 1}`;
+    R('liveTitle').textContent = `Live · Synth ${sel + 1}`;
+    R('playTitle').textContent = `Play · Synth ${sel + 1} (ch ${sel + 1})`;
     refresh();
   }
 
-  const play = bytes => rack.handleMidi(bytes);
   const onSel = status => status | sel;
-
-  // ---- drum pads ----------------------------------------------------------------------
-  const pads = new Map();
-  for (const v of DRUM_VOICES) {
-    const b = document.createElement('button');
-    b.className = 'pad';
-    b.textContent = v.name;
-    b.title = `Note ${v.note}`;
-    b.addEventListener('pointerdown', () => play([0x99, v.note, +R('manVel').value]));
-    R('pads').appendChild(b);
-    pads.set(v.id, b);
-  }
 
   // ---- keyboard & controllers ---------------------------------------------------------
   const keysBox = R('keys');
@@ -428,11 +434,11 @@ export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
   R('manBend').addEventListener('change', () => { R('manBend').value = 0; sendBend(0); });
   R('manVel').addEventListener('input', () => { R('oManVel').textContent = R('manVel').value; });
 
-  // ---- MIDI log + activity lights ---------------------------------------------------
+  // ---- MIDI log, activity, CC learn ---------------------------------------------------
   const logLines = [];
   const logEl = R('log');
-  const visible = () => logEl.offsetParent !== null;
-  const ledTimers = [];
+  const synthVisible = () => logEl.offsetParent !== null;
+  const drumsVisible = () => D('pads').offsetParent !== null;
   const describe = bytes => {
     const [s, d1 = 0, d2 = 0] = bytes;
     switch (s & 0xF0) {
@@ -447,13 +453,15 @@ export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
     const delay = Math.max(0, t - ctx.currentTime) * 1000;
     setTimeout(() => {
       const ch = bytes[0] & 0x0F;
+      // Learn: the next CC that reaches a synth (not the drums) goes to the waiting row
+      if (learning >= 0 && (bytes[0] & 0xF0) === 0xB0 && ch !== rack.drumChannel && bytes[1] < 120) {
+        const list = synth().ccMap.map(x => ({ ...x }));
+        if (list[learning]) { list[learning].cc = bytes[1]; setMap(list); changed(); }
+        learning = -1;
+        renderCCMap();
+      }
       logLines.unshift(`ch${ch + 1} ${describe(bytes)}`);
       if (logLines.length > 12) logLines.length = 12;
-      if (leds[ch]) {
-        leds[ch].classList.add('on');
-        clearTimeout(ledTimers[ch]);
-        ledTimers[ch] = setTimeout(() => leds[ch].classList.remove('on'), 90);
-      }
       onActivity?.(ch);
     }, delay);
   });
@@ -464,7 +472,13 @@ export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
     el[n] = R(n);
   const frame = () => {
     rack.pollDisplay();
-    if (visible()) {
+    // parameters moved by mapped CCs: move the sliders too
+    if (synth().paramsMoved && synthVisible()) {
+      const p = synth().params;
+      for (const [k, c] of controls) c.set(p[k]);
+    }
+    for (const s of rack.synths) if (s !== synth() || synthVisible()) s.paramsMoved = false;
+    if (synthVisible()) {
       const s = synth().state;
       el.mMod.style.cssText = `left:0;width:${(s.mod / 127) * 100}%`;
       el.vMod.textContent = s.mod;
@@ -479,15 +493,17 @@ export function mountSynthUI(root, rack, { onActivity, onChange } = {}) {
       el.vNote.textContent = s.lastNote == null ? '–' : noteName(s.lastNote);
       el.vVoices.textContent = s.voices;
       el.vSus.textContent = s.sustain ? 'on' : 'off';
+      logEl.textContent = logLines.join('\n');
+    }
+    if (drumsVisible()) {
       const now = ctx.currentTime;
       const hits = rack.state.drumHits;
-      for (const [id, p] of pads) p.classList.toggle('hit', now - (hits[id] ?? -9) < 0.09);
-      logEl.textContent = logLines.join('\n');
+      for (const [id, list] of pads) for (const p of list) p.classList.toggle('hit', now - (hits[id] ?? -9) < 0.09);
     }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 
   select(0);
-  return { refresh, select };
+  return { refresh, select, presetName: i => rack.presetNames[i] || '' };
 }

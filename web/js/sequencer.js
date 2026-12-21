@@ -181,6 +181,7 @@ function deserialize(data) {
 // Pushes state.synthSettings to the running synths and the Synth tab.
 function applySynthSettings() {
   if (rack) { rack.applySettings(state.synthSettings); rack.setTempo(state.bpm); synthUI?.refresh(); }
+  syncSynthTabLabels();
 }
 
 // Patterns from before the drum sequencer get the default beat.
@@ -1391,14 +1392,38 @@ function bindPanel() {
 
 // ---- panel tabs -----------------------------------------------------------------
 const TAB_KEY = 'hexseq.tab';
-// Bottom pane tabs: the drum sequencer or the synths (sounds, effects, kit).
+// Bottom pane tabs: Synth 1-3, the drum sequencer, the drum sounds and the
+// shared effects. Everything but the drum sequencer lives in #synthPane.
+const BOTTOM_TABS = ['synth0', 'synth1', 'synth2', 'seq', 'drums', 'fx'];
+let bottomTab = 'seq';
 function showTab(name) {
-  if (name !== 'synth') name = 'drums';
+  if (name === 'synth') name = 'synth0';       // older saved tab names
+  if (!BOTTOM_TABS.includes(name)) name = 'seq';
+  bottomTab = name;
   for (const b of document.querySelectorAll('.btab')) b.classList.toggle('active', b.dataset.btab === name);
-  $('drums').classList.toggle('synthtab', name === 'synth');
-  $('synthPane').hidden = name !== 'synth';
+  const rackPane = name === 'seq' ? null : name.startsWith('synth') ? 'synth' : name;
+  $('drums').classList.toggle('synthtab', !!rackPane);
+  $('synthPane').hidden = !rackPane;
+  for (const el of document.querySelectorAll('[data-rackpane]')) el.hidden = el.dataset.rackpane !== rackPane;
+  if (name.startsWith('synth')) synthUI?.select(+name.slice(5));
   try { localStorage.setItem(TAB_KEY, name); } catch { /* ignore */ }
   syncSynthTab();
+}
+
+// preset names under the synth tabs, activity lights on the tabs
+function syncSynthTabLabels() {
+  document.querySelectorAll('.synthbtab small').forEach((el, i) => {
+    el.textContent = synthUI?.presetName(i) || state.synthSettings?.synths?.[i]?.preset || '';
+  });
+}
+const tabLedTimers = {};
+function flashTabLed(ch) {
+  const tab = ch === 9 ? 'drums' : ch < 3 ? `synth${ch}` : null;
+  const led = tab && document.querySelector(`.btab[data-btab="${tab}"] .led`);
+  if (!led) return;
+  led.classList.add('on');
+  clearTimeout(tabLedTimers[tab]);
+  tabLedTimers[tab] = setTimeout(() => led.classList.remove('on'), 90);
 }
 function syncSynthTab() {
   $('synthOutNote').hidden = state.output === 'internal';
@@ -1415,9 +1440,14 @@ function bindTabs() {
     $('output').value = 'internal';
     syncSynthTab();
   });
-  let saved = 'drums';
-  try { saved = localStorage.getItem(TAB_KEY) || 'drums'; } catch { /* ignore */ }
+  let saved = 'seq';
+  try { saved = localStorage.getItem(TAB_KEY) || 'seq'; } catch { /* ignore */ }
+  try { // 'drums' used to mean the drum sequencer tab
+    if (saved === 'drums' && !localStorage.getItem('hexseq.tab.v2')) saved = 'seq';
+    localStorage.setItem('hexseq.tab.v2', '1');
+  } catch { /* ignore */ }
   showTab(saved);
+  syncSynthTabLabels();
 }
 
 function syncSettingsUI() {
@@ -1505,9 +1535,12 @@ function ensureAudio() {
     rack.applySettings(state.synthSettings);
     rack.setTempo(state.bpm); // delay time follows the tempo
     // The Synth tab's controls; changes are saved with the pattern
-    synthUI = mountSynthUI($('synthUI'), rack, {
-      onChange: settings => { state.synthSettings = settings; saveLocal(); },
+    synthUI = mountSynthUI({ synth: $('synthUI'), drums: $('drumUI'), fx: $('fxUI') }, rack, {
+      onChange: settings => { state.synthSettings = settings; saveLocal(); syncSynthTabLabels(); },
+      onActivity: flashTabLed,
     });
+    if (bottomTab.startsWith('synth')) synthUI.select(+bottomTab.slice(5));
+    syncSynthTabLabels();
     $('synthStart').hidden = true;
   }
   // iPhone: play even when the ring/silent switch is on silent

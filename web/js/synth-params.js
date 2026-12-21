@@ -1,0 +1,163 @@
+// Parameter descriptions shared by the synth engine (CC mapping) and the UI:
+// ranges, scaling, display formats and grouping. Nothing here touches audio.
+
+export const WAVES = ['sawtooth', 'square', 'triangle', 'sine'];
+export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass'];
+export const LFO_SHAPES = ['sine', 'triangle', 'square', 'sawtooth'];
+export const DELAY_DIVS = { '1/16': 0.25, '1/8T': 1 / 3, '1/8': 0.5, '1/8.': 0.75, '1/4T': 2 / 3, '1/4': 1, '1/4.': 1.5, '1/2': 2 };
+
+// ---- formatting helpers ------------------------------------------------------
+export const ms = v => (v >= 1 ? `${v.toFixed(2)}s` : `${Math.round(v * 1000)}ms`);
+export const hz = v => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`);
+export const pct = v => `${Math.round(v * 100)}%`;
+export const num = d => v => (+v).toFixed(d);
+export const cents = v => `${Math.round(v)}c`;
+export const semis = v => (v > 0 ? `+${v}` : `${v}`) + 'st';
+export const panFmt = v => (Math.abs(v) < 0.02 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
+const times = v => `×${(+v).toFixed(2)}`;
+const signedPct = v => (Math.abs(v) < 0.005 ? '0' : (v > 0 ? '+' : '−') + Math.round(Math.abs(v) * 100));
+
+// A control: [key, label, min, max, step, format, scale] or
+// [key, label, 'select', options] or [key, label, 'check'].
+export const SYNTH_SECTIONS = [
+  { title: 'Oscillators', items: [
+    ['wave', 'Osc 1', 'select', WAVES],
+    ['wave2', 'Osc 2', 'select', WAVES],
+    ['osc2Semi', 'Osc 2 pitch', -24, 24, 1, semis],
+    ['detune', 'Detune', 0, 50, 0.5, cents],
+    ['oscMix', 'Osc 1 ↔ 2', 0, 1, 0.01, v => (v < 0.5 ? `1 · ${pct(v * 2)}` : v > 0.5 ? `${pct((1 - v) * 2)} · 2` : 'both')],
+    ['oscLevel', 'Osc level', 0, 1, 0.01, pct],
+    ['subLevel', 'Sub −1 oct', 0, 1, 0.01, pct],
+    ['noiseLevel', 'Noise', 0, 1, 0.01, pct],
+  ] },
+  { title: 'Filter', items: [
+    ['filterType', 'Type', 'select', FILTER_TYPES],
+    ['cutoff', 'Cutoff', 40, 16000, 0, hz, 'log'],
+    ['resonance', 'Resonance', 0.1, 20, 0.1, num(1)],
+    ['envAmount', 'Env amount', 1, 10, 0.1, v => `×${(+v).toFixed(1)}`],
+    ['keyTrack', 'Key track', 0, 1, 0.01, pct],
+    ['velToFilter', 'Velocity', 0, 1, 0.01, pct],
+  ] },
+  { title: 'Filter envelope', items: [
+    ['fAttack', 'Attack', 0.001, 4, 0, ms, 'log'],
+    ['fDecay', 'Decay', 0.01, 4, 0, ms, 'log'],
+    ['fSustain', 'Sustain', 0, 1, 0.01, pct],
+    ['fRelease', 'Release', 0.01, 5, 0, ms, 'log'],
+  ] },
+  { title: 'Amp envelope', items: [
+    ['attack', 'Attack', 0.001, 4, 0, ms, 'log'],
+    ['decay', 'Decay', 0.01, 4, 0, ms, 'log'],
+    ['sustain', 'Sustain', 0, 1, 0.01, pct],
+    ['release', 'Release', 0.01, 5, 0, ms, 'log'],
+    ['velToAmp', 'Velocity', 0, 1, 0.01, pct],
+  ] },
+  { title: 'LFO', items: [
+    ['lfoShape', 'Shape', 'select', LFO_SHAPES],
+    ['vibratoRate', 'Rate', 0.05, 20, 0, v => `${(+v).toFixed(2)}Hz`, 'log'],
+    ['lfoPitch', 'Vibrato', 0, 100, 1, cents],
+    ['vibratoDepth', 'Mod wheel vib.', 0, 200, 1, cents],
+    ['lfoFilter', 'Filter', 0, 4800, 10, cents],
+    ['lfoAmp', 'Tremolo', 0, 1, 0.01, pct],
+  ] },
+  { title: 'Voice', items: [
+    ['glide', 'Glide', 0, 1, 0.005, v => (v <= 0 ? 'off' : ms(v))],
+    ['drive', 'Drive', 0, 1, 0.01, pct],
+    ['bendRange', 'Bend range', 1, 12, 1, v => `±${v}st`],
+  ] },
+  { title: 'Output', items: [
+    ['level', 'Level', 0, 1.5, 0.01, pct],
+    ['pan', 'Pan', -1, 1, 0.01, panFmt],
+    ['reverbSend', 'Reverb send', 0, 1, 0.01, pct],
+    ['delaySend', 'Delay send', 0, 1, 0.01, pct],
+  ] },
+];
+
+export const FX_SECTIONS = [
+  { title: 'Reverb', items: [
+    ['reverbSize', 'Size', 0.3, 8, 0.1, v => `${(+v).toFixed(1)}s`],
+    ['reverbDamp', 'Damping', 500, 16000, 0, hz, 'log'],
+    ['reverbReturn', 'Return', 0, 1.5, 0.01, pct],
+  ] },
+  { title: 'Delay', items: [
+    ['delayDiv', 'Time', 'select', Object.keys(DELAY_DIVS)],
+    ['delayFeedback', 'Feedback', 0, 0.9, 0.01, pct],
+    ['delayTone', 'Tone', 500, 12000, 0, hz, 'log'],
+    ['delayReturn', 'Return', 0, 1.5, 0.01, pct],
+    ['pingPong', 'Ping-pong', 'check'],
+  ] },
+  { title: 'Master', items: [
+    ['masterVolume', 'Volume', 0, 1.5, 0.01, pct],
+  ] },
+];
+
+export const KIT_ITEMS = [
+  ['kitVolume', 'Kit volume', 0, 1.5, 0.01, pct],
+  ['kitReverb', 'Reverb send', 0, 1, 0.01, pct],
+  ['kitDelay', 'Delay send', 0, 1, 0.01, pct],
+];
+
+// ---- drum sounds -----------------------------------------------------------------
+// Every drum has level, pitch, decay, tone and pan; some have one or two more.
+// The defaults reproduce the original kit.
+const DRUM_COMMON = [
+  ['level', 'Level', 0, 1.5, 0.01, pct],
+  ['pitch', 'Pitch', -24, 24, 0.5, v => semis(+(+v).toFixed(1))],
+  ['decay', 'Decay', 0.25, 4, 0, times, 'log'],
+  ['tone', 'Tone', -1, 1, 0.01, signedPct],
+  ['pan', 'Pan', -1, 1, 0.01, panFmt],
+];
+const DRUM_EXTRA = {
+  kick: [['punch', 'Punch', 0, 1, 0.01, pct], ['click', 'Click', 0, 1, 0.01, pct], ['drive', 'Drive', 0, 1, 0.01, pct]],
+  snare: [['body', 'Body', 0, 1, 0.01, pct], ['snappy', 'Snappy', 0, 1, 0.01, pct]],
+  clap: [['spread', 'Spread', 2, 30, 0.5, v => `${(+v).toFixed(1)}ms`]],
+  chh: [],
+  ohh: [],
+  perc: [['click', 'Click', 0, 1, 0.01, pct]],
+  crash: [],
+};
+export const DRUM_SPECS = Object.fromEntries(Object.entries(DRUM_EXTRA).map(([id, extra]) => [id, [...DRUM_COMMON, ...extra]]));
+
+const DRUM_BASE = { level: 1, pitch: 0, decay: 1, tone: 0, pan: 0 };
+export const DRUM_DEFAULTS = {
+  kick: { ...DRUM_BASE, punch: 0.5, click: 0.35, drive: 0 },
+  snare: { ...DRUM_BASE, body: 0.45, snappy: 0.55 },
+  clap: { ...DRUM_BASE, spread: 11 },
+  chh: { ...DRUM_BASE },
+  ohh: { ...DRUM_BASE },
+  perc: { ...DRUM_BASE, click: 0.2 },
+  crash: { ...DRUM_BASE },
+};
+
+export function normalizeKitParams(k) {
+  const out = {};
+  for (const [id, def] of Object.entries(DRUM_DEFAULTS)) {
+    out[id] = { ...def };
+    const src = k?.[id];
+    if (src) for (const key of Object.keys(def)) if (typeof src[key] === 'number' && isFinite(src[key])) out[id][key] = src[key];
+  }
+  return out;
+}
+
+// ---- CC mapping ----------------------------------------------------------------------
+const SYNTH_SPEC = new Map(SYNTH_SECTIONS.flatMap(s => s.items.map(i => [i[0], i])));
+
+// Synth parameters a CC can be mapped to, grouped like the Sound card: [{ title, items: [[key, label]] }]
+export const MAPPABLE = SYNTH_SECTIONS.map(s => ({ title: s.title, items: s.items.map(i => [i[0], i[1]]) }));
+export const isMappable = key => SYNTH_SPEC.has(key);
+
+// A CC value (0..127) as a value of a synth parameter: across the control's
+// whole range (log controls logarithmically), or through the options of a menu.
+export function ccToParam(key, value) {
+  const spec = SYNTH_SPEC.get(key);
+  if (!spec) return undefined;
+  const x = Math.max(0, Math.min(127, value)) / 127;
+  const [, , a, b, step, , scale] = spec;
+  if (a === 'select') return b[Math.min(b.length - 1, Math.floor(x * b.length))];
+  if (a === 'check') return x >= 0.5;
+  let v = scale === 'log' ? a * Math.pow(b / a, x) : a + x * (b - a);
+  if (step > 0) v = Math.round(v / step) * step;
+  return scale === 'log' ? +v.toPrecision(3) : +v.toFixed(4);
+}
+
+// The CCs the synths already answer to without a mapping (a mapping takes over).
+export const BUILTIN_CCS = { 1: 'mod wheel (vibrato)', 7: 'volume', 64: 'sustain', 74: 'brightness' };

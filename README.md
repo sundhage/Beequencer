@@ -72,7 +72,7 @@ the pulse. Seven tracks (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash)
   Empty), each with a preview and a suggested tempo. Choosing one replaces the
   drum steps and swing (undoable); tick *also set the tempo* to use its BPM.
   **Clear** empties the pattern.
-- **▾ / ▸** minimizes the bottom pane (Drums or Synth tab) to one row that shows the playback
+- **▾ / ▸** minimizes the bottom pane (whichever tab is open) to one row that shows the playback
   position (bar.beat.sixteenth and minutes:seconds) and a light per track that
   flashes on every hit. The minimized row can't be edited; expand it to make
   changes (clicking the tab also expands it). The setting is remembered. In the full view, track names flash on
@@ -91,13 +91,11 @@ the pulse. Seven tracks (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash)
   (forked playheads included) plays on that MIDI channel. The start cell shows it
   as `▶2 …`, and playheads are drawn in that synth's colour.
 - The internal synth is a rack of **three synths** on channels 1–3, plus the drum
-  kit on channel 10. The Synth tab has a **Synth 1 | 2 | 3** selector; the live
-  meters, sound sliders and keyboard follow the selected synth, and each synth
-  has its own activity light. They start as a lead, a bass and a pad.
+  kit on channel 10, each synth in its own tab (**Synth 1 · 2 · 3**) with its own
+  activity light. They start as a lead, a bass and a pad.
 - **💾 Save** (in the header) includes all synth settings (all three synths and the kit
-  volume), and so does the browser autosave. Loading a pattern restores them.
-- With Output on *Synth tab*, the sequencer sends its synth settings to the synth
-  page, so both sound the same. With a MIDI output, channels 1–3 go out as is.
+  sounds and levels, CC mappings, effects), and so does the browser autosave. Loading a pattern restores them.
+- With a MIDI output, channels 1–3 go out as is.
 - Old patterns: start cells get the old global channel (if it was 1–3).
 - Synth settings are not part of undo.
 
@@ -168,22 +166,41 @@ the built-in synth still does.
 ### Output options
 
 - **Internal synth** (default): the built-in synths and drum kit, set up in the
-  Synth tab.
+  Synth 1–3, Drums and FX tabs.
 - **MIDI: …**: any Web MIDI output, such as a hardware synth or a DAW through a
   virtual port. On Windows that means [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html);
   on macOS, the IAC bus. Note that Windows MIDI ports are usually exclusive to
   one app at a time.
 
-### Synth tab
+### Bottom pane
 
-The bottom pane has **Drums | Synth** tabs; the right panel is only for the
-selected cell (**▸** at its top shrinks it to a thin strip, **◂** brings it back;
-remembered). The Synth tab shows its cards side by side (scroll sideways) and holds the
-controls of the internal synths (the ones that play when Output is *Internal
-synth*): a Synth 1–3 selector, live meters, sound sliders, an on-screen keyboard,
-drum pads and a MIDI log. You can tweak the sound while the pattern plays. If
-Output points elsewhere, the tab says so and offers to switch back. **Reset
-sound** restores the selected synth's default sound.
+The bottom pane has the tabs **Synth 1 · Synth 2 · Synth 3 · Drum sequencer ·
+Drums · FX**. The right panel is only for the selected cell (**▸** at its top
+shrinks it to a thin strip, **◂** brings it back; remembered).
+
+- **Synth 1–3**: one tab per synth (MIDI channels 1–3), each with its activity
+  light and preset name. The cards sit side by side (scroll sideways): the sound
+  with its presets, **CC mapping**, live meters, an on-screen keyboard and a MIDI
+  log. You can tweak the sound while the pattern plays.
+- **Drum sequencer**: the step matrix (see Drums above).
+- **Drums**: the drum kit: pads, kit volume and sends, and a card per drum with
+  its own **level, pitch, decay, tone and pan**, plus punch, click and drive on the
+  kick, body and snappy on the snare, spread on the clap and click on the perc.
+  ▶ on a card plays that drum; double-click a slider to reset it; **Reset drum
+  sounds** brings back the original kit. The drum sounds are saved with the pattern.
+- **FX**: reverb, delay and master volume, shared by all synths and the drums.
+
+If Output points elsewhere, the synth tabs say so and offer to switch back.
+
+**CC mapping.** Each synth can map any CC (0–119) to any of its sound
+parameters: **+ Add mapping**, pick the parameter, then type the CC number or press
+**Learn** and send a CC (move the Play card's mod wheel, or play a cell that sends
+one). The CC then sets the parameter across its whole range (logarithmically for
+frequencies and times; menus step through their choices), and the slider follows.
+A cell's parameter change on that CC therefore automates the parameter. Mapping CC
+1, 7, 64 or 74 replaces its usual job (mod wheel, volume, sustain, brightness).
+Mappings belong to the synth, not the preset: changing preset keeps them. They are
+saved with the pattern.
 
 ### The synths
 

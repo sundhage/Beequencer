@@ -1,5 +1,8 @@
 import { DrumKit } from './drums.js';
 import { FACTORY_PRESETS, RACK_PRESETS } from './presets.js';
+import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams } from './synth-params.js';
+
+export { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS };
 
 // A small polyphonic WebAudio test synth driven by raw MIDI bytes, and a rack of
 // three of them (channels 1-3) plus a drum kit (channel 10) feeding shared
@@ -11,9 +14,6 @@ import { FACTORY_PRESETS, RACK_PRESETS } from './presets.js';
 // MIDI: note on/off + velocity, pitch bend, CC1 mod wheel (vibrato), CC7 volume,
 // CC74 brightness, CC64 sustain, CC120/123 all sound/notes off.
 
-export const WAVES = ['sawtooth', 'square', 'triangle', 'sine'];
-export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass'];
-export const LFO_SHAPES = ['sine', 'triangle', 'square', 'sawtooth'];
 
 export const DEFAULT_PARAMS = {
   // oscillators
@@ -76,7 +76,6 @@ export const FX_DEFAULTS = {
   masterVolume: 0.9,
 };
 
-export const DELAY_DIVS = { '1/16': 0.25, '1/8T': 1 / 3, '1/8': 0.5, '1/8.': 0.75, '1/4T': 2 / 3, '1/4': 1, '1/4.': 1.5, '1/2': 2 };
 
 export const RACK_SIZE = 3;
 
@@ -92,8 +91,9 @@ const soundOnly = p => Object.fromEntries(SOUND_PARAM_KEYS.map(k => [k, p[k]]));
 
 export function defaultRackSettings() {
   return {
-    synths: RACK_PRESETS.map(name => ({ ...soundOnly(presetParams(name)), preset: name })),
+    synths: RACK_PRESETS.map(name => ({ ...soundOnly(presetParams(name)), preset: name, ccMap: [] })),
     kitVolume: 0.8, kitReverb: 0.08, kitDelay: 0,
+    kit: normalizeKitParams(null),
     fx: { ...FX_DEFAULTS },
   };
 }
@@ -109,6 +109,7 @@ export function normalizeRackSettings(s) {
     const merged = { ...soundOnly(DEFAULT_PARAMS), ...src };
     if (src.wave2 === undefined && src.wave) merged.wave2 = src.wave; // osc 2 used to follow osc 1
     merged.preset = typeof src.preset === 'string' ? src.preset : '';
+    merged.ccMap = normalizeCCMap(src.ccMap);
     return merged;
   });
   return {
@@ -116,8 +117,18 @@ export function normalizeRackSettings(s) {
     kitVolume: typeof s.kitVolume === 'number' ? s.kitVolume : def.kitVolume,
     kitReverb: typeof s.kitReverb === 'number' ? s.kitReverb : (s.synths ? 0 : def.kitReverb),
     kitDelay: typeof s.kitDelay === 'number' ? s.kitDelay : def.kitDelay,
+    kit: normalizeKitParams(s.kit),
     fx: { ...FX_DEFAULTS, ...(s.fx || {}) },
   };
+}
+
+// CC mappings: [{ cc: 0..119, param: synth parameter key }]
+export function normalizeCCMap(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(m => m && Number.isInteger(m.cc) && m.cc >= 0 && m.cc < 120 && (m.param === '' || isMappable(m.param)))
+    .slice(0, 32)
+    .map(m => ({ cc: m.cc, param: m.param }));
 }
 
 // ---------------------------------------------------------------------------
@@ -161,6 +172,8 @@ export class Synth {
     this.displayQueue = [];
     this.noiseBuffer = noise;
     this.lastFreq = null;
+    this.ccMap = [];          // CC -> parameter mappings (a mapped CC loses its built-in job)
+    this.paramsMoved = false; // set when a mapped CC changed a parameter (for the UI)
     this._cc7 = 100;
 
     // voices -> drive -> tremolo -> master (CC7 x level) -> pan -> out + sends
@@ -245,6 +258,20 @@ export class Synth {
   }
 
   controlChange(cc, value, t) {
+    if (cc < 120) {
+      let mapped = false;
+      for (const m of this.ccMap) {
+        if (m.cc !== cc || !m.param) continue;
+        mapped = true;
+        const v = ccToParam(m.param, value);
+        if (v === undefined) continue;
+        // apply when the CC is due (the sequencer schedules a little ahead)
+        const delay = (t - this.ctx.currentTime) * 1000;
+        const apply = () => { this.setParam(m.param, v); this.paramsMoved = true; };
+        if (delay > 4) setTimeout(apply, delay); else apply();
+      }
+      if (mapped) { this._display(t, s => { s.lastCC = { cc, value }; }); return; }
+    }
     switch (cc) {
       case 1:
         this._modValue = value;
@@ -607,7 +634,8 @@ export class SynthRack {
   // { synths: [params + preset x3], kitVolume, kitReverb, kitDelay, fx } — saved with a pattern
   getSettings() {
     return {
-      synths: this.synths.map((s, i) => ({ ...s.soundParams(), preset: this.presetNames[i] || '' })),
+      synths: this.synths.map((s, i) => ({ ...s.soundParams(), preset: this.presetNames[i] || '', ccMap: s.ccMap.map(m => ({ ...m })) })),
+      kit: this.drums.getParams(),
       kitVolume: Math.round((this._kitVolume ?? 0.8) * 100) / 100,
       kitReverb: Math.round((this._kitReverb ?? 0) * 100) / 100,
       kitDelay: Math.round((this._kitDelay ?? 0) * 100) / 100,
@@ -620,7 +648,9 @@ export class SynthRack {
     s.synths.forEach((p, i) => {
       this.synths[i].applyParams(p);
       this.presetNames[i] = p.preset || '';
+      this.synths[i].ccMap = p.ccMap.map(m => ({ ...m }));
     });
+    this.drums.setParams(s.kit, this._immediate);
     for (const k of ['kitVolume', 'kitReverb', 'kitDelay']) this.setKit(k, s[k]);
     const sizeChanged = s.fx.reverbSize !== this.fx.reverbSize || !this.convolver.buffer;
     for (const [k, v] of Object.entries(s.fx)) if (k !== 'reverbSize') this.setFx(k, v);
