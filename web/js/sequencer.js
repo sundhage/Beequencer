@@ -563,7 +563,7 @@ for (const m of ['random', 'cycle', 'fork']) {
     markerWidth: 3.4, markerHeight: 3.4, orient: 'auto-start-reverse' }, defs);
   el('path', { d: 'M0,0 L10,5 L0,10 z', class: `arrowhead ${m}` }, marker);
 }
-for (const [id, cls] of [['arrow-link', 'link'], ['arrow-link-remove', 'link remove']]) {
+for (const [id, cls] of [['arrow-link', 'link'], ['arrow-link-remove', 'link remove'], ['arrow-ontint', 'ontint']]) {
   const marker = el('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5,
     markerWidth: 3.5, markerHeight: 3.5, orient: 'auto-start-reverse' }, defs);
   el('path', { d: 'M0,0 L10,5 L0,10 z', class: `arrowhead ${cls}` }, marker);
@@ -741,6 +741,7 @@ function renderGrid() {
 
     if (!c) continue;
     drawTint(x, y, reach.get(key(q, r)));
+    const tinted = world !== 'none';
 
     const ns = HEX * Math.sqrt(3); // distance to neighbour centre
     c.exits.forEach((on, d) => {
@@ -752,8 +753,8 @@ function renderGrid() {
       el('line', {
         x1: x + v.x * ns * 0.25, y1: y + v.y * ns * 0.25,
         x2: x + v.x * ns * 0.4, y2: y + v.y * ns * 0.4,
-        class: `exit ${c.mode}${dangling ? ' dangling' : ''}`,
-        'marker-end': `url(#arrow-${c.mode})`,
+        class: `exit ${c.mode}${dangling ? ' dangling' : ''}${tinted ? ' ontint' : ''}`,
+        'marker-end': tinted ? 'url(#arrow-ontint)' : `url(#arrow-${c.mode})`,
       }, gArrows);
     });
 
@@ -778,14 +779,14 @@ function renderGrid() {
     }
 
     const drum = world === 'drum';
-    const main = el('text', { x, y: y + 1, class: drum ? `note drums${c.drums?.length ? '' : ' rest'}` : `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}` }, gLabels);
+    const main = el('text', { x, y: y + 1, class: (drum ? `note drums${c.drums?.length ? '' : ' rest'}` : `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}`) + (tinted ? ' ontint' : '') }, gLabels);
     main.textContent = drum ? drumLabel(c) : pitchLabel(c);
-    const sub = el('text', { x, y: y + 15, class: 'dur' }, gLabels);
+    const sub = el('text', { x, y: y + 15, class: tinted ? 'dur ontint' : 'dur' }, gLabels);
     sub.textContent = durLabel(c.dur) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
-    const top = el('text', { x, y: y - 15, class: c.start || c.setScale ? 'mode key' : 'mode' }, gLabels);
+    const top = el('text', { x, y: y - 15, class: (c.start || c.setScale ? 'mode key' : 'mode') + (tinted ? ' ontint' : '') }, gLabels);
     const drumStart = c.start && c.channel === DRUM_CH;
     top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${keyLabel(c)}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : c.mode[0].toUpperCase();
-    if (c.start) top.style.fill = chColor(c.channel || 1);
+    if (c.start && !tinted) top.style.fill = chColor(c.channel || 1);
   }
   playheadsDirty = true;
   scheduleEmpties();
@@ -826,6 +827,7 @@ function renderPlayheads() {
     const { x, y } = H.hexToPixel(p.q, p.r, HEX);
     // coloured by synth/channel (same colours as the Synth tab)
     const color = p.ch >= 0 && p.ch < 16 ? chColor(p.ch + 1) : PH_COLORS[(id - 1) % PH_COLORS.length];
+    el('circle', { cx: x, cy: y, r: HEX * 0.82, class: 'playhead-under' }, gPlayheads);
     el('circle', { cx: x, cy: y, r: HEX * 0.82, class: 'playhead', stroke: color }, gPlayheads);
     if (p.note >= 0) { // the note actually played here
       const bx = x + HEX * 0.62, by = y - HEX * 0.62;
