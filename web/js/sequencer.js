@@ -43,6 +43,9 @@ const DRUM_COLOR = '#ff8a5c';
 const DRUM_CH = 10; // the drum channel, as shown (MIDI channel index 9)
 // colour of a channel (1..16 as shown): the synths' colours, coral for drums
 const chColor = ch => (ch === DRUM_CH ? DRUM_COLOR : SYNTH_COLORS[(ch - 1) % SYNTH_COLORS.length]);
+// the same, fully saturated, for the rings around cells
+const EDGE_COLORS = ['#ffd000', '#00f0d8', '#ff3fa4'];
+const edgeColor = ch => (ch === DRUM_CH ? '#ff5a1f' : EDGE_COLORS[(ch - 1) % EDGE_COLORS.length]);
 const DRUM_SHORT = { kick: 'K', snare: 'S', clap: 'Cl', chh: 'HH', ohh: 'OH', perc: 'P', crash: 'Cr' };
 const PH_COLORS = ['#ffcc33', '#4fd1c5', '#f687b3', '#90cdf4', '#f6ad55', '#b794f4', '#68d391', '#fc8181'];
 
@@ -740,7 +743,7 @@ function renderGrid() {
       'data-q': q, 'data-r': r }, gHex);
 
     if (!c) continue;
-    drawTint(x, y, reach.get(key(q, r)));
+    drawTint(x, y, reach.get(key(q, r)), (state.selection.has(key(q, r)) ? ' sel' : '') + (c.rest && !isDrumCell(c) ? ' rest' : ''));
     const tinted = world !== 'none';
 
     const ns = HEX * Math.sqrt(3); // distance to neighbour centre
@@ -753,8 +756,8 @@ function renderGrid() {
       el('line', {
         x1: x + v.x * ns * 0.25, y1: y + v.y * ns * 0.25,
         x2: x + v.x * ns * 0.4, y2: y + v.y * ns * 0.4,
-        class: `exit ${c.mode}${dangling ? ' dangling' : ''}${tinted ? ' ontint' : ''}`,
-        'marker-end': tinted ? 'url(#arrow-ontint)' : `url(#arrow-${c.mode})`,
+        class: `exit ${c.mode}${dangling ? ' dangling' : ''}`,
+        'marker-end': `url(#arrow-${c.mode})`,
       }, gArrows);
     });
 
@@ -779,27 +782,30 @@ function renderGrid() {
     }
 
     const drum = world === 'drum';
-    const main = el('text', { x, y: y + 1, class: (drum ? `note drums${c.drums?.length ? '' : ' rest'}` : `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}`) + (tinted ? ' ontint' : '') }, gLabels);
+    const main = el('text', { x, y: y + 1, class: (drum ? `note drums${c.drums?.length ? '' : ' rest'}` : `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}`) }, gLabels);
     main.textContent = drum ? drumLabel(c) : pitchLabel(c);
-    const sub = el('text', { x, y: y + 15, class: tinted ? 'dur ontint' : 'dur' }, gLabels);
+    const sub = el('text', { x, y: y + 15, class: 'dur' }, gLabels);
     sub.textContent = durLabel(c.dur) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
-    const top = el('text', { x, y: y - 15, class: (c.start || c.setScale ? 'mode key' : 'mode') + (tinted ? ' ontint' : '') }, gLabels);
+    const top = el('text', { x, y: y - 15, class: (c.start || c.setScale ? 'mode key' : 'mode') }, gLabels);
     const drumStart = c.start && c.channel === DRUM_CH;
     top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${keyLabel(c)}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : c.mode[0].toUpperCase();
-    if (c.start && !tinted) top.style.fill = chColor(c.channel || 1);
+    if (c.start) top.style.fill = edgeColor(c.channel || 1);
   }
   playheadsDirty = true;
   scheduleEmpties();
 }
 
-// Channel colours on a cell: one channel fills it, several share it as slices
-// (whole triangles of the hexagon, so 2 channels get 3 each, 3 get 2 each).
-function drawTint(x, y, set) {
+// Channel colours on a cell: a vivid ring along its edges, around a neutral
+// middle. One channel makes the whole ring; several share it as slices (whole
+// triangles of the hexagon, so 2 channels get 3 sides each, 3 get 2 each).
+function drawTint(x, y, set, coreCls = '') {
   if (!set || !set.size) return;
   const chans = [...set].sort((a, b) => a - b);
-  const R = HEX - 4;
+  const R = HEX - 3, band = 7.5;
+  const core = () => el('polygon', { points: H.cornerPoints(x, y, R - band), class: `tintcore${coreCls}` }, gHex);
   if (chans.length === 1) {
-    el('polygon', { points: H.cornerPoints(x, y, R), class: 'tint', fill: chColor(chans[0]) }, gHex);
+    el('polygon', { points: H.cornerPoints(x, y, R), class: 'tint', fill: edgeColor(chans[0]) }, gHex);
+    core();
     return;
   }
   const pts = H.cornerPoints(x, y, R).split(' ').map(p => p.split(',').map(Number));
@@ -810,14 +816,15 @@ function drawTint(x, y, set) {
     const poly = [[x, y]];
     for (let k = 0; k <= n; k++) poly.push(pts[(tri + k) % 6]);
     tri += n;
-    el('polygon', { points: poly.map(p => p.join(',')).join(' '), class: 'tint', fill: chColor(ch) }, gHex);
+    el('polygon', { points: poly.map(p => p.join(',')).join(' '), class: 'tint', fill: edgeColor(ch) }, gHex);
   });
+  core();
 }
 
 // a cell lights up in the colour of the playhead entering it
 function flashCell(q, r, ch) {
   const { x, y } = H.hexToPixel(q, r, HEX);
-  const p = el('polygon', { points: H.cornerPoints(x, y, HEX - 3), class: 'flash', fill: chColor(ch) }, gFlash);
+  const p = el('polygon', { points: H.cornerPoints(x, y, HEX - 3), class: 'flash', fill: edgeColor(ch) }, gFlash);
   setTimeout(() => p.remove(), 450);
 }
 
@@ -826,7 +833,7 @@ function renderPlayheads() {
   for (const [id, p] of playheads) {
     const { x, y } = H.hexToPixel(p.q, p.r, HEX);
     // coloured by synth/channel (same colours as the Synth tab)
-    const color = p.ch >= 0 && p.ch < 16 ? chColor(p.ch + 1) : PH_COLORS[(id - 1) % PH_COLORS.length];
+    const color = p.ch >= 0 && p.ch < 16 ? edgeColor(p.ch + 1) : PH_COLORS[(id - 1) % PH_COLORS.length];
     el('circle', { cx: x, cy: y, r: HEX * 0.82, class: 'playhead-under' }, gPlayheads);
     el('circle', { cx: x, cy: y, r: HEX * 0.82, class: 'playhead', stroke: color }, gPlayheads);
     if (p.note >= 0) { // the note actually played here

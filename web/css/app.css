@@ -349,7 +349,7 @@ kbd { border-radius: 6px; }
 .hex.lit { fill: #7a5c17; }
 .hex.cell.lit { fill: #8a661a; }
 .hex.primary, .hex.cell.primary { stroke: #fff6e0; }
-.labels .note { font-weight: 800; }
+.labels .note { font-weight: 700; }
 .playhead { stroke-width: 3.5; stroke-dasharray: 5 3; }
 .exit { stroke-width: 2.6; }
 
@@ -500,17 +500,12 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 .drumbar .rowbreak { flex-basis: 100%; height: 0; }
 
 /* ---- worlds: channel colours on cells, flashes, drum cells, conflicts ---------------------- */
-.tint { fill-opacity: 0.82; pointer-events: none; }
-.hex.cell.sel + .tint { fill-opacity: 0.95; }
-/* labels on coloured cells: dark ink */
-.labels text.ontint { fill: #24170c; }
-.labels .note.ontint { font-weight: 800; }
-.labels .dur.ontint, .labels .mode.ontint { fill: rgba(36, 23, 12, 0.72); }
-.labels .mode.key.ontint { fill: #24170c; font-weight: 800; }
-.labels .note.rest.ontint, .labels .note.hold.ontint { fill: rgba(36, 23, 12, 0.55); }
-.labels .note.abs.ontint { fill: #1d3b8f; }
-.flash { pointer-events: none; fill-opacity: 0; filter: brightness(1.45) saturate(1.3); stroke: #fff; stroke-width: 2; stroke-opacity: 0; animation: cellflash 0.45s ease-out; }
-@keyframes cellflash { from { fill-opacity: 1; stroke-opacity: 0.9; } to { fill-opacity: 0; stroke-opacity: 0; } }
+.tint { pointer-events: none; }
+.tintcore { fill: #2b231b; pointer-events: none; }
+.tintcore.sel { fill: #403427; }
+.tintcore.rest { fill: #211b15; }
+.flash { pointer-events: none; fill-opacity: 0; animation: cellflash 0.45s ease-out; }
+@keyframes cellflash { from { fill-opacity: 0.55; } to { fill-opacity: 0; } }
 .hex.cell.orphan { fill: #2a2622; stroke-dasharray: 4 3; }
 .hex.cell.conflict { stroke: #ff5a5a !important; stroke-width: 3; stroke-dasharray: 6 4; }
 .note.drums { font-size: 12px; letter-spacing: 0.02em; }
@@ -521,9 +516,8 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 .drumtoggle { padding: 7px 8px; border-radius: 10px; font-weight: 600; }
 .drumtoggle.on { background: #ff8a5c; border-color: #ff8a5c; color: #2a2116; }
 .param.drumparam select { grid-column: 1 / 4; min-width: 0; }
-/* on coloured cells: dark arrows (the mode letter on top still tells the mode), soft dark border */
-.exit.ontint { stroke: rgba(36, 23, 12, 0.78); }
-.arrowhead.ontint { fill: rgba(36, 23, 12, 0.78); }
+/* coloured cells: a soft outer border around the coloured ring */
 .hex.cell.drumcell:not(.sel):not(.primary):not(.conflict), .hex.cell:not(.orphan):not(.sel):not(.primary):not(.conflict) { stroke: rgba(255, 246, 224, 0.28); }
 .hex.cell.start:not(.sel):not(.primary):not(.conflict) { stroke: rgba(255, 246, 224, 0.55); }
 .playhead-under { fill: none; stroke: #1a1612; stroke-width: 7; pointer-events: none; opacity: 0.85; }
+.labels .mode.key { font-size: 7.5px; letter-spacing: -0.25px; font-weight: 700; }
