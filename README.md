@@ -72,10 +72,10 @@ the pulse. Seven tracks (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash)
   Empty), each with a preview and a suggested tempo. Choosing one replaces the
   drum steps and swing (undoable); tick *also set the tempo* to use its BPM.
   **Clear** empties the pattern.
-- **▾ / ▸** minimizes the drum sequencer to one row that shows the playback
+- **▾ / ▸** minimizes the bottom pane (Drums or Synth tab) to one row that shows the playback
   position (bar.beat.sixteenth and minutes:seconds) and a light per track that
   flashes on every hit. The minimized row can't be edited; expand it to make
-  changes. The setting is remembered. In the full view, track names flash on
+  changes (clicking the tab also expands it). The setting is remembered. In the full view, track names flash on
   hits too.
 - The drums are rendered by the C++ engine and sent as MIDI on channel 10 with
   GM notes (36 kick, 38 snare, 39 clap, 42/46 hats, 37 perc, 49 crash), so they
@@ -121,7 +121,7 @@ New exits are added at the end; the default (direction order, ×1) is the old
 behaviour. The count belongs to the cell and is shared by every playhead that
 passes it; it restarts on Play.
 
-Every playhead is monophonic. **Playheads / start** caps forking per start
+Every playhead is monophonic. **Playheads** (per start cell) caps forking per start
 cell: each start cell's family of playheads (forks included) may have that many
 at once, so a fork-heavy sequence can't starve another one (the engine has a
 pool of 64 in total). With **merge** on,
@@ -176,7 +176,9 @@ the built-in synth still does.
 
 ### Synth tab
 
-The sequencer's side panel has **Cell | Synth** tabs. The Synth tab holds the
+The bottom pane has **Drums | Synth** tabs; the right panel is only for the
+selected cell (**▸** at its top shrinks it to a thin strip, **◂** brings it back;
+remembered). The Synth tab shows its cards side by side (scroll sideways) and holds the
 controls of the internal synths (the ones that play when Output is *Internal
 synth*): a Synth 1–3 selector, live meters, sound sliders, an on-screen keyboard,
 drum pads and a MIDI log. You can tweak the sound while the pattern plays. If

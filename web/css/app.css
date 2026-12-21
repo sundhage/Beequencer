@@ -415,10 +415,49 @@ body.playmode .playnote a { color: var(--honey); }
 
 /* Save / Load / Share as one joined group in the header */
 .btngroup { display: inline-flex; }
-.btngroup button { border-radius: 0; margin: 0; }
+.btngroup button { border-radius: 0; margin: 0; padding-left: 9px; padding-right: 9px; }
 .btngroup button + button { margin-left: -1px; }
-.btngroup button:first-child { border-radius: 999px 0 0 999px; padding-left: 14px; }
-.btngroup button:last-child { border-radius: 0 999px 999px 0; padding-right: 14px; }
+.btngroup button:first-child { border-radius: 999px 0 0 999px; padding-left: 12px; }
+.btngroup button:last-child { border-radius: 0 999px 999px 0; padding-right: 12px; }
 body.playmode .btngroup { display: none !important; }
 .bar input[type=number] { width: 54px; }
 .bar #seed { width: 66px; }
+
+/* right panel minimized: a narrow strip with the expand button */
+.tabs { align-items: flex-end; }
+.pmin { margin-left: auto; align-self: center; width: 28px; padding: 2px 0; margin-bottom: 4px; }
+.panel.minimized { width: 44px; padding: 14px 6px; overflow: hidden; }
+.panel.minimized > :not(.tabs), .panel.minimized .tab { display: none !important; }
+.panel.minimized .tabs { border-bottom: 0; justify-content: center; }
+.panel.minimized .pmin { margin-left: 0; }
+
+/* ---- bottom pane: Drums / Synth tabs ------------------------------------------------ */
+.btabs { display: inline-flex; }
+.btab { border-radius: 0; margin: 0; padding: 4px 14px; font-weight: 600; }
+.btab + .btab { margin-left: -1px; }
+.btab:first-child { border-radius: 999px 0 0 999px; }
+.btab:last-child { border-radius: 0 999px 999px 0; }
+.btab.active { background: var(--honey); border-color: var(--honey); color: #2a2116; }
+.drums.synthtab .drumbar > .dctl, .drums.synthtab #drumGrid { display: none; }
+.drums.minimized #synthPane { display: none; }
+.drums.minimized .btab:not(.active) { display: none; }
+.drums.minimized .btab.active { border-radius: 999px; background: transparent; color: var(--text); border-color: var(--line); }
+body.playmode .btabs { display: none !important; }
+
+/* the synth in the bottom pane: one row of cards, each scrolls on its own */
+.synthpane { height: 330px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.synthpane > .hint, .synthpane > #synthStart { flex: none; }
+.synthpane #synthStart { display: flex; align-items: center; gap: 12px; }
+.synthpane #synthStart p { margin: 0; }
+.synthpane .synthpanel {
+  flex: 1; min-height: 0; display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden;
+  align-items: stretch; padding-bottom: 4px;
+}
+.synthpane .synthpanel > * { flex: none; overflow-y: auto; margin: 0; }
+.synthpane .rackpick { width: 130px; grid-template-columns: 1fr; align-content: start; }
+.synthpane .card { width: 350px; margin-bottom: 0; }
+.synthpane .card:first-of-type { width: 740px; }
+.synthpane .card:first-of-type [data-r="sections"] { columns: 2; column-gap: 28px; }
+.synthpane details.psec { break-inside: avoid; }
+.synthpane .card.play { width: 360px; }
+.synthpane .keys { height: 80px; }

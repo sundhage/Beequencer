@@ -1363,7 +1363,27 @@ function bindPanel() {
     $('loadFile').value = '';
   });
   $('demo').addEventListener('click', () => { loadDemo(); state.view = null; commit(); });
-  $('clear').addEventListener('click', () => { state.cells.clear(); clearSelection(); state.view = null; commit(); });
+  $('clear').addEventListener('click', () => {
+    if (transport.playing) stop();
+    state.cells.clear();
+    for (const tr of state.drums.tracks) tr.steps.fill(0);
+    clearSelection();
+    state.view = null;
+    commit();
+    setStatus('New pattern. Ctrl+Z brings the old one back.');
+  });
+  // right panel: minimize / expand (remembered)
+  const PANEL_MIN_KEY = 'hexseq.panelMin';
+  const setPanelMin = min => {
+    document.querySelector('.panel').classList.toggle('minimized', min);
+    $('pMin').textContent = min ? '◂' : '▸';
+    $('pMin').title = min ? 'Expand the panel' : 'Minimize the panel';
+    try { localStorage.setItem(PANEL_MIN_KEY, min ? '1' : '0'); } catch { /* ignore */ }
+  };
+  $('pMin').addEventListener('click', () => setPanelMin(!document.querySelector('.panel').classList.contains('minimized')));
+  let panelMin = false;
+  try { panelMin = localStorage.getItem(PANEL_MIN_KEY) === '1'; } catch { /* ignore */ }
+  setPanelMin(panelMin);
   $('fitView').addEventListener('click', () => fitView());
 
   document.addEventListener('keydown', onKey);
@@ -1371,9 +1391,12 @@ function bindPanel() {
 
 // ---- panel tabs -----------------------------------------------------------------
 const TAB_KEY = 'hexseq.tab';
+// Bottom pane tabs: the drum sequencer or the synths (sounds, effects, kit).
 function showTab(name) {
-  for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === name);
-  for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== name;
+  if (name !== 'synth') name = 'drums';
+  for (const b of document.querySelectorAll('.btab')) b.classList.toggle('active', b.dataset.btab === name);
+  $('drums').classList.toggle('synthtab', name === 'synth');
+  $('synthPane').hidden = name !== 'synth';
   try { localStorage.setItem(TAB_KEY, name); } catch { /* ignore */ }
   syncSynthTab();
 }
@@ -1381,7 +1404,10 @@ function syncSynthTab() {
   $('synthOutNote').hidden = state.output === 'internal';
 }
 function bindTabs() {
-  for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  for (const b of document.querySelectorAll('.btab')) b.addEventListener('click', () => {
+    showTab(b.dataset.btab);
+    if ($('drums').classList.contains('minimized')) setDrumsMinimized(false);
+  });
   $('startSynth').addEventListener('click', () => ensureAudio());
   $('useInternal').addEventListener('click', () => {
     endPreview(); allNotesOff();
@@ -1389,9 +1415,9 @@ function bindTabs() {
     $('output').value = 'internal';
     syncSynthTab();
   });
-  let saved = 'cell';
-  try { saved = localStorage.getItem(TAB_KEY) || 'cell'; } catch { /* ignore */ }
-  showTab(saved === 'synth' ? 'synth' : 'cell');
+  let saved = 'drums';
+  try { saved = localStorage.getItem(TAB_KEY) || 'drums'; } catch { /* ignore */ }
+  showTab(saved);
 }
 
 function syncSettingsUI() {
@@ -1879,7 +1905,7 @@ function setDrumsMinimized(min) {
   if (PLAY_MODE) min = true;
   $('drums').classList.toggle('minimized', min);
   $('dMin').textContent = min ? '▸' : '▾';
-  $('dMin').title = min ? 'Expand the drum sequencer' : 'Minimize the drum sequencer';
+  $('dMin').title = min ? 'Expand the bottom pane' : 'Minimize the bottom pane';
   if (!PLAY_MODE) try { localStorage.setItem(DRUMS_MIN_KEY, min ? '1' : '0'); } catch { /* ignore */ }
 }
 
