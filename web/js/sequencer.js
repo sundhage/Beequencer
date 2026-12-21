@@ -334,7 +334,12 @@ function loadDemo() {
 // ---------------------------------------------------------------------------
 // Engine sync, undo & selection
 
+// While a panel change is applied to the other selected cells (see withCell),
+// commit and preview wait for the last one: the outlined cell.
+let batching = false;
+
 function commit({ redrawPanel = true } = {}) {
+  if (batching) return;
   recordHistory();
   if (engine) engine.sync(state.cells.values(), state);
   renderGrid();
@@ -1219,7 +1224,7 @@ function renderPanel() {
 
   const n = state.selection.size;
   $('multiInfo').hidden = n < 2;
-  $('multiInfo').textContent = `${n} cells selected. The fields below edit the outlined cell; drag moves all, ↑/↓ changes the pitch of all, Del deletes all.`;
+  $('multiInfo').textContent = `${n} cells selected. Changes below apply to all of them (exits and cycle order: only the outlined cell). Drag moves all, ↑/↓ changes the pitch of all, Del deletes all.`;
 
   $('cellTitle').textContent = `Cell ${c.q}, ${c.r}`;
   $('fStart').checked = c.start;
@@ -1397,9 +1402,36 @@ function showVelocity(c) {
   }
 }
 
+// selected cells other than c
+function otherSelected(c) {
+  if (state.selection.size < 2) return [];
+  return [...state.selection].map(k => state.cells.get(k)).filter(x => x && x !== c);
+}
+
+// With several cells selected, the parameter changes of the outlined cell are
+// copied to the others of the same kind (synth cells or drum cells).
+function spreadParams(c) {
+  const drum = isDrumCell(c);
+  for (const x of otherSelected(c)) if (isDrumCell(x) === drum) x.params = structuredClone(c.params);
+}
+
+function multiParamsHint(c, box) {
+  const others = otherSelected(c).filter(x => isDrumCell(x) === isDrumCell(c));
+  if (!others.length) return;
+  const same = others.every(x => JSON.stringify(x.params) === JSON.stringify(c.params));
+  const p = document.createElement('p');
+  p.className = 'hint small multiparams';
+  p.textContent = same
+    ? `Applies to all ${others.length + 1} selected cells.`
+    : `The ${others.length + 1} selected cells have different changes. Any edit here gives them all this list.`;
+  box.appendChild(p);
+}
+
 function renderParams(c) {
+  const done = opts => { spreadParams(c); commit(opts); };
   const box = $('params');
   box.replaceChildren();
+  multiParamsHint(c, box);
   if (isDrumCell(c)) { renderDrumParams(c, box); return; }
   c.params.forEach((p, i) => {
     const row = document.createElement('div');
@@ -1412,13 +1444,13 @@ function renderParams(c) {
     type.addEventListener('change', () => {
       p.type = type.value;
       p.value = neutral();
-      commit();
+      done();
     });
 
     const cc = document.createElement('input');
     cc.type = 'number'; cc.min = 0; cc.max = 127; cc.value = p.cc; cc.title = 'CC number';
     cc.hidden = p.type === 'pb';
-    cc.addEventListener('change', () => { p.cc = clampInt(cc.value, 0, 127, 1); commit({ redrawPanel: false }); });
+    cc.addEventListener('change', () => { p.cc = clampInt(cc.value, 0, 127, 1); done({ redrawPanel: false }); });
 
     const val = document.createElement('input');
     val.type = 'range';
@@ -1436,21 +1468,21 @@ function renderParams(c) {
     };
     fmt();
     val.addEventListener('input', () => { p.value = +val.value; fmt(); });
-    val.addEventListener('change', () => commit({ redrawPanel: false }));
-    val.addEventListener('dblclick', () => { p.value = neutral(); commit(); });
+    val.addEventListener('change', () => done({ redrawPanel: false }));
+    val.addEventListener('dblclick', () => { p.value = neutral(); done(); });
 
     const rampLab = document.createElement('label');
     rampLab.className = 'check';
     const ramp = document.createElement('input');
     ramp.type = 'checkbox'; ramp.checked = p.ramp;
-    ramp.addEventListener('change', () => { p.ramp = ramp.checked; commit({ redrawPanel: false }); });
+    ramp.addEventListener('change', () => { p.ramp = ramp.checked; done({ redrawPanel: false }); });
     rampLab.append(ramp, ' ramp');
     const relLab = document.createElement('label');
     relLab.className = 'check';
     relLab.title = 'Add to (or subtract from) the channel\'s current value instead of setting it';
     const rel = document.createElement('input');
     rel.type = 'checkbox'; rel.checked = !!p.rel;
-    rel.addEventListener('change', () => { p.rel = rel.checked; p.value = neutral(); commit(); });
+    rel.addEventListener('change', () => { p.rel = rel.checked; p.value = neutral(); done(); });
     relLab.append(rel, ' relative');
     const opts = document.createElement('div');
     opts.className = 'paramopts';
@@ -1458,7 +1490,7 @@ function renderParams(c) {
 
     const del = document.createElement('button');
     del.textContent = '×'; del.className = 'x';
-    del.addEventListener('click', () => { c.params.splice(i, 1); commit(); });
+    del.addEventListener('click', () => { c.params.splice(i, 1); done(); });
 
     row.append(type, cc, del, document.createElement('span'), val, out, opts);
     box.appendChild(row);
@@ -1469,6 +1501,7 @@ function renderParams(c) {
 // Drum cells change drum sounds: each change is a CC on channel 10 (see
 // drumParamForCC), shown here as the drum parameter and its value.
 function renderDrumParams(c, box) {
+  const done = opts => { spreadParams(c); commit(opts); };
   c.params.forEach((p, i) => {
     const row = document.createElement('div');
     row.className = 'param drumparam';
@@ -1482,7 +1515,7 @@ function renderDrumParams(c, box) {
     if (!m) { p.cc = drumParamCC('kick', 'pitch'); m = drumParamForCC(p.cc); }
     sel.value = String(p.cc);
     const neutral = () => (p.rel ? 0 : specToCC(m.spec, DRUM_DEFAULTS[m.id][m.key]));
-    sel.addEventListener('change', () => { p.type = 'cc'; p.cc = +sel.value; m = drumParamForCC(p.cc); p.value = neutral(); commit(); });
+    sel.addEventListener('change', () => { p.type = 'cc'; p.cc = +sel.value; m = drumParamForCC(p.cc); p.value = neutral(); done(); });
 
     const val = document.createElement('input');
     val.type = 'range';
@@ -1492,15 +1525,15 @@ function renderDrumParams(c, box) {
     const fmt = () => { out.textContent = p.rel ? signed(p.value) : m.spec[5](specFromCC(m.spec, p.value)); };
     fmt();
     val.addEventListener('input', () => { p.value = +val.value; fmt(); });
-    val.addEventListener('change', () => commit({ redrawPanel: false }));
-    val.addEventListener('dblclick', () => { p.value = neutral(); commit(); });
+    val.addEventListener('change', () => done({ redrawPanel: false }));
+    val.addEventListener('dblclick', () => { p.value = neutral(); done(); });
 
     const opt = (label, prop, title) => {
       const lab = document.createElement('label');
       lab.className = 'check'; if (title) lab.title = title;
       const cb = document.createElement('input');
       cb.type = 'checkbox'; cb.checked = !!p[prop];
-      cb.addEventListener('change', () => { p[prop] = cb.checked; if (prop === 'rel') p.value = neutral(); commit(prop === 'rel' ? {} : { redrawPanel: false }); });
+      cb.addEventListener('change', () => { p[prop] = cb.checked; if (prop === 'rel') p.value = neutral(); done(prop === 'rel' ? {} : { redrawPanel: false }); });
       lab.append(cb, ` ${label}`);
       return lab;
     };
@@ -1510,7 +1543,7 @@ function renderDrumParams(c, box) {
 
     const del = document.createElement('button');
     del.textContent = '×'; del.className = 'x';
-    del.addEventListener('click', () => { c.params.splice(i, 1); commit(); });
+    del.addEventListener('click', () => { c.params.splice(i, 1); done(); });
     row.append(sel, del, val, out, opts);
     box.appendChild(row);
   });
@@ -1523,7 +1556,16 @@ function clampInt(v, lo, hi, fallback) {
 }
 
 function bindPanel() {
-  const withCell = fn => (...args) => { const c = selectedCell(); if (c) fn(c, ...args); };
+  // A panel change goes to every selected cell (the outlined one last, which
+  // commits and previews). Exits and the cycle order are per cell and edited
+  // elsewhere; they only change the outlined cell.
+  const withCell = fn => (...args) => {
+    const c = selectedCell();
+    if (!c) return;
+    batching = true;
+    try { for (const o of otherSelected(c)) fn(o, ...args); } finally { batching = false; }
+    fn(c, ...args);
+  };
 
   $('fStart').addEventListener('change', withCell(c => { c.start = $('fStart').checked; commit(); }));
   for (const radio of document.querySelectorAll('input[name=pitch]'))
@@ -1857,6 +1899,7 @@ function endPreview() {
   preview_ = null;
 }
 function preview(c) {
+  if (batching) return;
   if (isDrumCell(c)) { // play its drums
     if (transport.playing || !c.drums?.length) return;
     if (state.output === 'internal') ensureAudio();

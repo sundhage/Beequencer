@@ -278,6 +278,12 @@ brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
 - **Selecting several cells:** drag on empty space to draw a selection box
   (hold Ctrl or Shift to add to the selection). Ctrl+click adds or removes a
   single cell. `Ctrl+A` selects all.
+- **Editing several cells:** with several cells selected, a change in the panel
+  (pitch, velocity, duration, gate, exit mode, start, key, lifetime, drums…)
+  applies to all of them, as one undo step. The panel shows the outlined cell.
+  Its parameter changes are copied to the other selected cells of the same kind
+  (synth or drum cells); the panel says when their lists differ. Exits, weights
+  and the cycle order stay per cell.
 - **Drawing exits:** drag from a cell to a neighbour to add an exit; if the exit
   is already there, it's removed. A green arrow previews adding, a red one
   removing. Dragging to an empty neighbour creates a new cell there with an
