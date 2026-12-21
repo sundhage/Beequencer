@@ -83,8 +83,11 @@ every exit):
 Colours: a cell takes the colour of the channel that reaches it (Synth 1 yellow,
 Synth 2 turquoise, Synth 3 pink, drums coral). A cell several synths share is
 split into slices of their colours. Cells light up in the colour of each playhead
-that passes. Every Play starts from the saved sounds, and Stop goes back to them,
-whatever the cells changed on the way.
+that passes. Cells may change the sounds while playing; when playback stops (by
+Stop or because every playhead has ended) the synths and drums go back to their
+saved sounds once the last notes have faded (the longest release or drum tail).
+A Play before that resets them right away, so every Play starts from the saved
+sounds.
 
 ## Drums in older patterns
 

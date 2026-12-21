@@ -1965,8 +1965,7 @@ async function play() {
   // every play starts from the saved sounds (cells may have moved them), and
   // relative changes in cells start from those values
   if (rack) {
-    rack.applySettings(state.synthSettings);
-    synthUI?.refresh();
+    resetSounds();
     engine.setCCInit(rack.ccStartValues());
   }
   engine.sync(state.cells.values(), state);
@@ -2023,6 +2022,25 @@ function midiBytes(e) {
   return [e.a, e.b, e.c];
 }
 
+// After playback the synths and drums go back to their saved sounds (cells may
+// have moved them), once the last notes have faded: the longest synth release
+// and the longest drum tail, after the notes already scheduled ahead. A Play
+// before that cancels the wait and resets right away (see play()).
+let soundResetTimer = null;
+function resetSounds() {
+  clearTimeout(soundResetTimer);
+  soundResetTimer = null;
+  if (!rack) return;
+  rack.applySettings(state.synthSettings);
+  synthUI?.refresh();
+}
+function scheduleSoundReset() {
+  clearTimeout(soundResetTimer);
+  if (!rack) return;
+  const tail = Math.max(0.1, ...rack.synths.map(s => s.params.release * 1.25), 2.2 * rack.drums.params.crash.decay);
+  soundResetTimer = setTimeout(() => { if (!transport.playing) resetSounds(); }, (LOOKAHEAD + tail + 0.05) * 1000);
+}
+
 function stop({ finished = false } = {}) {
   if (!transport.playing) return;
   clearInterval(transport.timer);
@@ -2036,8 +2054,7 @@ function stop({ finished = false } = {}) {
   visQueue.length = 0;
   playheads.clear();
   playheadsDirty = true;
-  // back to the saved sounds, after the last scheduled notes
-  if (rack) setTimeout(() => { if (!transport.playing) { rack.applySettings(state.synthSettings); synthUI?.refresh(); } }, (LOOKAHEAD + 0.05) * 1000);
+  scheduleSoundReset();
   $('play').textContent = '▶ Play';
   document.body.classList.remove('playing');
   setStatus(finished ? 'Finished (all playheads ended)' : 'Stopped');
