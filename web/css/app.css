@@ -528,3 +528,11 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 /* one tab group: Synth 1-3, Drums (each in its cells' colour), FX */
 .btab.synthbtab.active { color: #1a1206; }
 .btab .led.on { background: var(--synth, var(--honey)); }
+
+/* ---- demo popup ----------------------------------------------------------------------- */
+.demodialog { width: min(520px, 94vw); }
+.demolist { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-height: 60vh; overflow-y: auto; }
+.demoitem { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 14px; }
+.demoitem b { font-size: 14px; }
+.demoitem span { color: var(--muted); font-size: 12px; }
+.demoitem:hover { border-color: var(--honey); }

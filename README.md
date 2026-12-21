@@ -89,6 +89,24 @@ saved sounds once the last notes have faded (the longest release or drum tail).
 A Play before that resets them right away, so every Play starts from the saved
 sounds.
 
+## Demos
+
+**Demo…** opens a popup with the built-in groove and every pattern in
+`web/demos/`. To add one, save it with 💾 Save and put the file in that folder;
+after the next push it's on the site, and `node serve.mjs` lists it right away.
+
+- The name in the list is the file's `"title"` if it has one, otherwise the file
+  name (`02-acid-loop.json` shows as "Acid loop"; a leading number only sets the
+  order, which is by file name). An optional `"description"` shows under it. Add
+  both by hand at the top of the JSON; they stay when the pattern is saved again.
+- A static site can't list a folder, so the list is `web/demos/index.json`. The
+  GitHub workflow writes it from the folder on every push
+  (`node scripts/demos-index.mjs`); serve.mjs builds it on the fly. It is not
+  kept in git. With another local server (such as VS Code's Live Server), run the
+  script once to see your demos.
+- Opening a demo replaces the pattern and synth sounds; the notice offers to
+  bring back what was open before.
+
 ## Drums in older patterns
 
 Earlier versions had a separate drum step sequencer under the grid. It is gone;

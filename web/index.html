@@ -186,12 +186,21 @@
       <fieldset class="file">
         <legend>Pattern</legend>
         <div class="row">
-          <button id="demo">Demo</button>
+          <button id="demo" title="Open a demo pattern">Demo…</button>
         </div>
       </fieldset>
       </div>
     </aside>
   </main>
+
+  <dialog id="demoDialog" class="beatdialog demodialog">
+    <form method="dialog" class="beathead">
+      <h2>Demos</h2>
+      <button value="cancel" class="x" title="Close (Esc)">×</button>
+    </form>
+    <p class="hint small">Opening a demo replaces what's on the grid and the synth sounds. What was open before can be brought back afterwards.</p>
+    <div id="demoList" class="demolist"></div>
+  </dialog>
 
   <dialog id="shareDialog" class="beatdialog sharedialog">
     <form method="dialog" class="beathead">

@@ -180,6 +180,8 @@ const drumLabel = c => {
 function serialize() {
   return {
     format: 'hexseq', version: 3,
+    ...(state.title ? { title: state.title } : {}),             // shown in the Demo popup
+    ...(state.description ? { description: state.description } : {}),
     bpm: state.bpm, seed: state.seed, randomizeSeed: state.randomizeSeed,
     maxPlayheads: state.maxPlayheads, merge: state.merge,
     cells: [...state.cells.values()].map(c => structuredClone(c)),
@@ -192,6 +194,8 @@ function deserialize(data) {
   if (!data || data.format !== 'hexseq') throw new Error('Not a HexSeq pattern');
   for (const k of ['bpm', 'seed', 'randomizeSeed', 'maxPlayheads', 'merge'])
     if (data[k] !== undefined) state[k] = data[k];
+  state.title = typeof data.title === 'string' ? data.title : '';
+  state.description = typeof data.description === 'string' ? data.description : '';
   state.cells.clear();
   for (const c of data.cells || []) {
     if (!H.inRadius(c.q, c.r, COORD_LIMIT)) continue;
@@ -325,6 +329,8 @@ function loadDemo() {
 
   state.cells.clear();
   for (const c of cells) state.cells.set(key(c.q, c.r), c);
+  state.title = 'Basic groove';
+  state.description = '';
   state.bpm = 120;
   state.synthSettings = defaultRackSettings();
   applySynthSettings();
@@ -1651,13 +1657,11 @@ function bindPanel() {
     catch (err) { setStatus(`Could not load: ${err.message}`); }
     $('loadFile').value = '';
   });
-  $('demo').addEventListener('click', () => {
-    if (transport.playing) stop();
-    loadDemo(); state.view = null; syncSettingsUI(); commit();
-  });
+  $('demo').addEventListener('click', openDemoDialog);
   $('clear').addEventListener('click', () => {
     if (transport.playing) stop();
     state.cells.clear();
+    state.title = ''; state.description = '';
     clearSelection();
     state.view = null;
     commit();
@@ -2153,6 +2157,61 @@ function setStatus(text) { $('status').textContent = text; }
 
 // ---------------------------------------------------------------------------
 // Boot
+
+// ---------------------------------------------------------------------------
+// Demos: the built-in groove plus the patterns in web/demos/ (listed in
+// demos/index.json, which the GitHub workflow and serve.mjs build from the folder)
+
+async function openDemoDialog() {
+  const list = $('demoList');
+  list.replaceChildren();
+  const addItem = (title, description, open) => {
+    const b = document.createElement('button');
+    b.className = 'demoitem';
+    const t = document.createElement('b');
+    t.textContent = title;
+    b.appendChild(t);
+    if (description) {
+      const d = document.createElement('span');
+      d.textContent = description;
+      b.appendChild(d);
+    }
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await open(); $('demoDialog').close(); }
+      catch (err) { setStatus(`Couldn't open "${title}": ${err.message}`); b.disabled = false; }
+    });
+    list.appendChild(b);
+  };
+  addItem('Basic groove', 'Built in: drums, bass, lead and pad in A minor pentatonic', () => openDemo(() => loadDemo()));
+  $('demoDialog').showModal();
+  let demos = [];
+  try {
+    const res = await fetch('demos/index.json', { cache: 'no-store' });
+    if (res.ok) demos = await res.json();
+  } catch { /* no list: only the built-in one */ }
+  for (const d of Array.isArray(demos) ? demos : []) {
+    if (!d || typeof d.file !== 'string') continue;
+    addItem(d.title || d.file, d.description, () => openDemo(async () => {
+      const res = await fetch(`demos/${encodeURIComponent(d.file)}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      deserialize(await res.json());
+    }));
+  }
+}
+
+// Replaces the pattern with a demo; what was open before is kept as a backup
+// that the notice can bring back (like opening a shared link).
+async function openDemo(load) {
+  if (transport.playing) stop();
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify(serialize())); } catch { /* ignore */ }
+  await load();
+  state.view = null;
+  syncSettingsUI();
+  commit();
+  fitView();
+  showToast('Opened a demo.', 'Restore my previous pattern', restoreBackup);
+}
 
 // ---------------------------------------------------------------------------
 // Sharing by link
