@@ -275,68 +275,6 @@ function loadLocal() {
   return false;
 }
 
-function loadDemo() {
-  // A simple groove in A minor pentatonic at 120 BPM, made of loops whose
-  // pitch steps add up to 0 (so they never drift):
-  //  - drums (channel 10): kick, open hat, kick + clap, open hat in 8ths
-  //  - bass (Synth 2): A2 A2 A3 A2 in 8ths
-  //  - lead (Synth 1): a 2-bar melody around a ring of six cells
-  //  - pad (Synth 3): two loops holding Am, then C (one bar per cell)
-  const E = 0, NE = 1, NW = 2, W = 3, SW = 4, SE = 5;
-  const cells = [];
-  const add = (q, r, exit, x) => {
-    const c = Object.assign(newCell(q, r), { gate: 80, vel: 100 }, x);
-    if (exit !== null) c.exits[exit] = true;
-    cells.push(c);
-  };
-  // a loop of four cells: (q,r) -> E -> SE -> W -> NW back to (q,r)
-  const loop4 = (q, r, xs) => {
-    add(q, r, E, xs[0]);
-    add(q + 1, r, SE, xs[1]);
-    add(q + 1, r + 1, W, xs[2]);
-    add(q, r + 1, NW, xs[3]);
-  };
-
-  // lead: ring around (0, 0), 4 quarters + 2 halves = 2 bars
-  const lead = { pitch: 'rel', dur: 960, gate: 85 };
-  add(1, 0, NW, { ...lead, start: true, channel: 1, root: 69, scale: 'minpenta', step: 0 }); // A4
-  add(1, -1, W, { ...lead, step: 1 });                  // C5
-  add(0, -1, SW, { ...lead, step: 1 });                 // D5
-  add(-1, 0, SE, { ...lead, step: -1 });                // C5
-  add(-1, 1, E, { ...lead, step: 2, dur: 1920 });       // E5
-  add(0, 1, NE, { ...lead, step: -3, dur: 1920 });      // A4
-
-  // bass: A2 A2 A3 A2
-  const bass = { dur: 480, gate: 55, vel: 105 };
-  loop4(-5, 2, [
-    { ...bass, start: true, channel: 2, root: 45, scale: 'minpenta', step: 0 },
-    { ...bass, step: 0 }, { ...bass, step: 5 }, { ...bass, step: -5, vel: 90 },
-  ]);
-
-  // drums: four on the floor, clap on 2 and 4, open hats on the offbeats
-  const dr = { dur: 480 };
-  loop4(3, 2, [
-    { ...dr, start: true, channel: DRUM_CH, drums: ['kick'] },
-    { ...dr, drums: ['ohh'], vel: 85 },
-    { ...dr, drums: ['kick', 'clap'] },
-    { ...dr, drums: ['ohh'], vel: 85 },
-  ]);
-
-  // pad: root and fifth of Am (A3 + E4), then C (C4 + G4), a bar per cell
-  const pad = n => ({ pitch: 'abs', note: n, dur: 3840, gate: 98, vel: 80 });
-  loop4(-4, -3, [{ ...pad(57), start: true, channel: 3, root: 57, scale: 'minpenta' }, pad(57), pad(60), pad(60)]);
-  loop4(2, -4, [{ ...pad(64), start: true, channel: 3, root: 64, scale: 'minpenta' }, pad(64), pad(67), pad(67)]);
-
-  state.cells.clear();
-  for (const c of cells) state.cells.set(key(c.q, c.r), c);
-  state.title = 'Basic groove';
-  state.description = '';
-  state.bpm = 120;
-  state.synthSettings = defaultRackSettings();
-  applySynthSettings();
-  clearSelection();
-}
-
 // ---------------------------------------------------------------------------
 // Engine sync, undo & selection
 
@@ -2183,21 +2121,36 @@ async function openDemoDialog() {
     });
     list.appendChild(b);
   };
-  addItem('Basic groove', 'Built in: drums, bass, lead and pad in A minor pentatonic', () => openDemo(() => loadDemo()));
+  const wait = document.createElement('p');
+  wait.className = 'hint small';
+  wait.textContent = 'Loading the list…';
+  list.appendChild(wait);
   $('demoDialog').showModal();
-  let demos = [];
+  const demos = await fetchDemoList();
+  wait.textContent = demos.length ? '' : 'No demos yet. Put patterns saved with 💾 Save in the web/demos/ folder.';
+  wait.hidden = demos.length > 0;
+  for (const d of demos) addItem(d.title || d.file, d.description, () => openDemo(() => loadDemoFile(d.file)));
+}
+
+async function fetchDemoList() {
   try {
     const res = await fetch('demos/index.json', { cache: 'no-store' });
-    if (res.ok) demos = await res.json();
-  } catch { /* no list: only the built-in one */ }
-  for (const d of Array.isArray(demos) ? demos : []) {
-    if (!d || typeof d.file !== 'string') continue;
-    addItem(d.title || d.file, d.description, () => openDemo(async () => {
-      const res = await fetch(`demos/${encodeURIComponent(d.file)}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      deserialize(await res.json());
-    }));
-  }
+    const list = res.ok ? await res.json() : [];
+    return Array.isArray(list) ? list.filter(d => d && typeof d.file === 'string') : [];
+  } catch { return []; }
+}
+
+async function loadDemoFile(file) {
+  const res = await fetch(`demos/${encodeURIComponent(file)}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  deserialize(await res.json());
+}
+
+// First visit (nothing saved yet): the first demo in the list, if there is one.
+async function loadFirstDemo() {
+  const [first] = await fetchDemoList();
+  if (!first) return;
+  try { await loadDemoFile(first.file); state.view = null; } catch { state.cells.clear(); }
 }
 
 // Replaces the pattern with a demo; what was open before is kept as a backup
@@ -2329,7 +2282,7 @@ window.beequencer = window.hexseq = {
 };
 
 async function boot() {
-  if (!loadLocal()) loadDemo();
+  if (!loadLocal()) await loadFirstDemo();
   lastSnapshot = snapshotCells();
   syncSettingsUI();
   bindPanel();

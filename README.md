@@ -91,9 +91,11 @@ sounds.
 
 ## Demos
 
-**Demo…** opens a popup with the built-in groove and every pattern in
-`web/demos/`. To add one, save it with 💾 Save and put the file in that folder;
-after the next push it's on the site, and `node serve.mjs` lists it right away.
+**Demo…** opens a popup with every pattern in `web/demos/`. To add one, save it
+with 💾 Save and put the file in that folder; after the next push it's on the site
+(GitHub Pages may take a few minutes to show the new list), and `node serve.mjs`
+lists it right away. On a first visit, with nothing saved in the browser yet, the
+first demo in the list opens.
 
 - The name in the list is the file's `"title"` if it has one, otherwise the file
   name (`02-acid-loop.json` shows as "Acid loop"; a leading number only sets the
