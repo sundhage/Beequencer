@@ -213,9 +213,10 @@ export class Synth {
     this._immediate = false;
   }
 
-  setParam(name, value) {
+  // t: when the change takes effect (AudioContext time, default now)
+  setParam(name, value, t = this.ctx.currentTime) {
     this.params[name] = value;
-    this._applyParam(name, value, this.ctx.currentTime);
+    this._applyParam(name, value, Math.max(t, this.ctx.currentTime));
   }
 
   // Sets several sound parameters at once (unknown keys are ignored).
@@ -265,10 +266,11 @@ export class Synth {
         mapped = true;
         const v = ccToParam(m.param, value);
         if (v === undefined) continue;
-        // apply when the CC is due (the sequencer schedules a little ahead)
-        const delay = (t - this.ctx.currentTime) * 1000;
-        const apply = () => { this.setParam(m.param, v); this.paramsMoved = true; };
-        if (delay > 4) setTimeout(apply, delay); else apply();
+        // Set right away: MIDI arrives in time order, so a note scheduled for the
+        // same moment (the sequencer schedules a little ahead) already uses it.
+        // Sounding notes and audio settings change at the CC's own time t.
+        this.setParam(m.param, v, t);
+        this._display(t, () => { this.paramsMoved = true; });
       }
       if (mapped) { this._display(t, s => { s.lastCC = { cc, value }; }); return; }
     }
@@ -385,6 +387,7 @@ export class Synth {
 
     const voice = {
       note, t, sources, filt, amp, peakGain, released: false, held: false,
+      cutoffAt: p.cutoff, // cutoff when the note started; later changes bend its filter
       a: p.attack, d: p.decay, s: p.sustain,
       fa: p.fAttack, fd: p.fDecay, fs: p.fSustain, base, peak,
     };
@@ -431,6 +434,17 @@ export class Synth {
       case 'pan': setAP(this.panner.pan, Math.max(-1, Math.min(1, value)), t, im); break;
       case 'reverbSend': setAP(this.reverbSend.gain, value, t, im); break;
       case 'delaySend': setAP(this.delaySend.gain, value, t, im); break;
+      // filter changes reach the notes that are already sounding, too
+      case 'cutoff':
+        for (const v of this.voices)
+          setAP(v.filt.detune, 1200 * Math.log2(Math.max(1, value) / Math.max(1, v.cutoffAt)), t, im, 0.01);
+        break;
+      case 'resonance':
+        for (const v of this.voices) setAP(v.filt.Q, value, t, im, 0.01);
+        break;
+      case 'filterType':
+        for (const v of this.voices) if (FILTER_TYPES.includes(value)) v.filt.type = value;
+        break;
     }
   }
 
