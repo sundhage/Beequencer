@@ -57,7 +57,36 @@ otherwise the pattern loops.
 - Patterns saved before this change load as static notes, so they sound the
   same as before.
 
-## Drums
+## Drum cells and colours
+
+Cells live in two worlds, decided by the start cells that reach them (following
+every exit):
+
+- **Synth cells** are reached from start cells on channels 1–3. Synth playheads
+  flow freely through each other's cells, so a melody on Synth 1 can walk the same
+  path as one on Synth 2.
+- **Drum cells** are reached from a start cell on **channel 10 · Drums**. Instead of
+  pitch they pick **drums** (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash),
+  all hit at once; none is a silent step. Keys **1–7** toggle them. Velocity
+  (absolute or relative), duration, exits, cycle order, forks and lifetime work as
+  for any cell, so loops of different lengths make polyrhythms.
+- A drum cell's **parameter changes** pick a drum setting (such as Kick · Pitch or
+  Open hat · Decay). Each is sent as a CC on channel 10 (kick 20–27, snare 28–35,
+  clap 36–43, closed hat 44–51, open hat 52–59, perc 60–67, crash 68–75, in the
+  order of the Drums tab's sliders), so an external drum machine can follow too.
+  Relative changes start from the current Drums tab settings.
+- A cell reached from both worlds is a **conflict**: it gets a red dashed outline
+  and a note in the panel. Drum playheads hit its drums, synth playheads play its
+  notes, but keep the worlds apart. Cells no start cell reaches are grey with a
+  dashed outline.
+
+Colours: a cell takes the colour of the channel that reaches it (Synth 1 yellow,
+Synth 2 turquoise, Synth 3 pink, drums coral). A cell several synths share is
+split into slices of their colours. Cells light up in the colour of each playhead
+that passes. Every Play starts from the saved sounds, and Stop goes back to them,
+whatever the cells changed on the way.
+
+## Drum sequencer
 
 A plain step sequencer under the hex grid, on the same clock, so you can feel
 the pulse. Seven tracks (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash)
@@ -87,7 +116,7 @@ the pulse. Seven tracks (Kick, Snare, Clap, Closed hat, Open hat, Perc, Crash)
 
 ## Channels and synths
 
-- Each **start cell** has a **synth / channel** (1–3). Everything started from it
+- Each **start cell** has a **synth / channel** (1–3, or 10 for drum cells). Everything started from it
   (forked playheads included) plays on that MIDI channel. The start cell shows it
   as `▶2 …`, and playheads are drawn in that synth's colour.
 - The internal synth is a rack of **three synths** on channels 1–3, plus the drum

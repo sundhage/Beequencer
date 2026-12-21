@@ -1,6 +1,7 @@
 import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
 import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE } from './synth.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
+import { DRUM_IDS, DRUM_NAMES, DRUM_PARAM_LIST, DRUM_DEFAULTS, drumParamForCC, drumParamCC, specFromCC, specToCC } from './synth-params.js';
 import * as H from './hexgrid.js';
 import { BEATS, beatSteps } from './beats.js';
 import { makeShareLink, readSharedPattern, clearShareFragment } from './share.js';
@@ -38,6 +39,11 @@ const DURATIONS = [
 ];
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const DIR_ARROWS = ['→', '↗', '↖', '←', '↙', '↘'];
+const DRUM_COLOR = '#ff8a5c';
+const DRUM_CH = 10; // the drum channel, as shown (MIDI channel index 9)
+// colour of a channel (1..16 as shown): the synths' colours, coral for drums
+const chColor = ch => (ch === DRUM_CH ? DRUM_COLOR : SYNTH_COLORS[(ch - 1) % SYNTH_COLORS.length]);
+const DRUM_SHORT = { kick: 'K', snare: 'S', clap: 'Cl', chh: 'HH', ohh: 'OH', perc: 'P', crash: 'Cr' };
 const PH_COLORS = ['#ffcc33', '#4fd1c5', '#f687b3', '#90cdf4', '#f6ad55', '#b794f4', '#68d391', '#fc8181'];
 
 const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1); // 60 = C4
@@ -135,8 +141,52 @@ function newCell(q, r, tmpl) {
     repeats: [1, 1, 1, 1, 1, 1],  // cycle mode: times in a row per exit
     start: false,
     params: [],
+    drums: [],                    // drum cell: drums hit by playheads on channel 10 (see DRUM_IDS)
   };
 }
+
+// ---------------------------------------------------------------------------
+// Worlds: which channels reach each cell, following every exit from every start
+// cell. Synth channels (1-3) share cells freely; drum cells (channel 10) are a
+// world of their own. A cell reached from both is a conflict.
+
+let reach = new Map(); // cell key -> Set of channels (1..3, 10)
+function computeReach() {
+  reach = new Map();
+  for (const s of state.cells.values()) {
+    if (!s.start) continue;
+    const ch = s.channel || 1;
+    const todo = [s];
+    const seen = new Set();
+    while (todo.length) {
+      const c = todo.pop();
+      const k = key(c.q, c.r);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      if (!reach.has(k)) reach.set(k, new Set());
+      reach.get(k).add(ch);
+      c.exits.forEach((on, d) => {
+        if (!on) return;
+        const [nq, nr] = H.neighbor(c.q, c.r, d);
+        const n = state.cells.get(key(nq, nr));
+        if (n && !seen.has(key(nq, nr))) todo.push(n);
+      });
+    }
+  }
+}
+// 'synth' | 'drum' | 'both' | 'none'
+function worldOf(c) {
+  const set = reach.get(key(c.q, c.r));
+  if (!set || !set.size) return 'none';
+  const drum = set.has(DRUM_CH);
+  return drum ? (set.size > 1 ? 'both' : 'drum') : 'synth';
+}
+const isDrumCell = c => worldOf(c) === 'drum';
+const drumLabel = c => {
+  const ds = DRUM_IDS.filter(id => c.drums?.includes(id));
+  if (!ds.length) return '·';
+  return ds.length > 3 ? `${ds.slice(0, 2).map(id => DRUM_SHORT[id]).join(' ')} +${ds.length - 2}` : ds.map(id => DRUM_SHORT[id]).join(' ');
+};
 
 // ---------------------------------------------------------------------------
 // Persistence
@@ -520,6 +570,7 @@ for (const [id, cls] of [['arrow-link', 'link'], ['arrow-link-remove', 'link rem
 }
 const gEmpty = el('g', { class: 'empties' }, svg); // empty positions in view
 const gHex = el('g', {}, svg);                     // cells
+const gFlash = el('g', { class: 'flashes' }, svg);  // cells lighting up as playheads pass
 const gArrows = el('g', { class: 'arrows' }, svg);
 const gLabels = el('g', { class: 'labels' }, svg);
 const gPlayheads = el('g', { class: 'playheads' }, svg);
@@ -666,6 +717,7 @@ function zoomAt(clientX, clientY, factor) {
 function renderGrid() {
   gHex.replaceChildren(); gArrows.replaceChildren(); gLabels.replaceChildren();
   area = computeArea();
+  computeReach();
 
   // cells only; empty positions are drawn by renderEmpties()
   for (const c0 of state.cells.values()) {
@@ -680,10 +732,15 @@ function renderGrid() {
     if (state.selection.has(key(q, r))) cls.push('sel');
     if (state.selected === key(q, r)) cls.push('primary');
     if (occupied) cls.push('lit');
+    const world = c ? worldOf(c) : 'none';
+    if (c && world === 'none') cls.push('orphan');
+    if (world === 'both') cls.push('conflict');
+    if (world === 'drum') cls.push('drumcell');
     el('polygon', { points: H.cornerPoints(x, y, HEX - 1.5), class: cls.join(' '),
       'data-q': q, 'data-r': r }, gHex);
 
     if (!c) continue;
+    drawTint(x, y, reach.get(key(q, r)));
 
     const ns = HEX * Math.sqrt(3); // distance to neighbour centre
     c.exits.forEach((on, d) => {
@@ -720,16 +777,47 @@ function renderGrid() {
       });
     }
 
-    const main = el('text', { x, y: y + 1, class: `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}` }, gLabels);
-    main.textContent = pitchLabel(c);
+    const drum = world === 'drum';
+    const main = el('text', { x, y: y + 1, class: drum ? `note drums${c.drums?.length ? '' : ' rest'}` : `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}` }, gLabels);
+    main.textContent = drum ? drumLabel(c) : pitchLabel(c);
     const sub = el('text', { x, y: y + 15, class: 'dur' }, gLabels);
     sub.textContent = durLabel(c.dur) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
     const top = el('text', { x, y: y - 15, class: c.start || c.setScale ? 'mode key' : 'mode' }, gLabels);
-    top.textContent = c.start ? `▶${c.channel} ${keyLabel(c)}` : c.setScale ? `♮ ${keyLabel(c)}` : c.mode[0].toUpperCase();
-    if (c.start) top.setAttribute('fill', SYNTH_COLORS[(c.channel - 1) % SYNTH_COLORS.length]);
+    const drumStart = c.start && c.channel === DRUM_CH;
+    top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${keyLabel(c)}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : c.mode[0].toUpperCase();
+    if (c.start) top.style.fill = chColor(c.channel || 1);
   }
   playheadsDirty = true;
   scheduleEmpties();
+}
+
+// Channel colours on a cell: one channel fills it, several share it as slices
+// (whole triangles of the hexagon, so 2 channels get 3 each, 3 get 2 each).
+function drawTint(x, y, set) {
+  if (!set || !set.size) return;
+  const chans = [...set].sort((a, b) => a - b);
+  const R = HEX - 4;
+  if (chans.length === 1) {
+    el('polygon', { points: H.cornerPoints(x, y, R), class: 'tint', fill: chColor(chans[0]) }, gHex);
+    return;
+  }
+  const pts = H.cornerPoints(x, y, R).split(' ').map(p => p.split(',').map(Number));
+  // spread 6 triangles as evenly as possible, in contiguous runs
+  let tri = 0;
+  chans.forEach((ch, i) => {
+    const n = Math.round((6 * (i + 1)) / chans.length) - Math.round((6 * i) / chans.length);
+    const poly = [[x, y]];
+    for (let k = 0; k <= n; k++) poly.push(pts[(tri + k) % 6]);
+    tri += n;
+    el('polygon', { points: poly.map(p => p.join(',')).join(' '), class: 'tint', fill: chColor(ch) }, gHex);
+  });
+}
+
+// a cell lights up in the colour of the playhead entering it
+function flashCell(q, r, ch) {
+  const { x, y } = H.hexToPixel(q, r, HEX);
+  const p = el('polygon', { points: H.cornerPoints(x, y, HEX - 3), class: 'flash', fill: chColor(ch) }, gFlash);
+  setTimeout(() => p.remove(), 450);
 }
 
 function renderPlayheads() {
@@ -737,7 +825,7 @@ function renderPlayheads() {
   for (const [id, p] of playheads) {
     const { x, y } = H.hexToPixel(p.q, p.r, HEX);
     // coloured by synth/channel (same colours as the Synth tab)
-    const color = SYNTH_COLORS[p.ch] ?? PH_COLORS[(id - 1) % PH_COLORS.length];
+    const color = p.ch >= 0 && p.ch < 16 ? chColor(p.ch + 1) : PH_COLORS[(id - 1) % PH_COLORS.length];
     el('circle', { cx: x, cy: y, r: HEX * 0.82, class: 'playhead', stroke: color }, gPlayheads);
     if (p.note >= 0) { // the note actually played here
       const bx = x + HEX * 0.62, by = y - HEX * 0.62;
@@ -1083,6 +1171,22 @@ function renderPanel() {
 
   $('cellTitle').textContent = `Cell ${c.q}, ${c.r}`;
   $('fStart').checked = c.start;
+
+  // drum cells pick drums instead of pitch; key settings don't apply to them
+  const world = worldOf(c);
+  const drum = world === 'drum';
+  const wh = $('worldHint');
+  wh.hidden = world !== 'both' && world !== 'none';
+  wh.className = `hint small worldhint ${world}`;
+  wh.textContent = world === 'both'
+    ? 'Conflict: this cell is reached from a drum start cell and a synth start cell. Drum playheads hit its drums, synth playheads play its notes. Keep the two apart.'
+    : world === 'none' ? 'No start cell reaches this cell yet. Connect it to a synth start cell (1–3) or a drum start cell (10).' : '';
+  $('pitchLegend').textContent = drum ? 'Drums' : 'Pitch';
+  $('keyLegend').textContent = drum ? (c.start ? 'Channel & lifetime' : 'Lifetime') : 'Key';
+  $('pitchOnly').hidden = drum;
+  $('drumPick').hidden = !drum;
+  $('gateRow').hidden = drum;
+  renderDrumPick(c);
   const pitchKind = c.hold ? 'hold' : c.rest ? 'rest' : c.pitch;
   for (const radio of document.querySelectorAll('input[name=pitch]')) radio.checked = radio.value === pitchKind;
   $('relRow').hidden = pitchKind !== 'rel';
@@ -1093,9 +1197,9 @@ function renderPanel() {
   $('fNoteName').textContent = noteName(c.note);
 
   // Key: start cells always define it; other cells only when explicitly set
-  $('setScaleRow').hidden = c.start;
+  $('setScaleRow').hidden = c.start || drum;
   $('fSetScale').checked = c.setScale;
-  const showKey = c.start || c.setScale;
+  const showKey = (c.start || c.setScale) && !drum;
   $('keyRow').hidden = !showKey;
   $('fRootOct').hidden = !c.start;
   $('fRootPc').value = String(c.root % 12);
@@ -1112,6 +1216,7 @@ function renderPanel() {
   $('chanRow').hidden = !c.start;
   $('fChannel').value = String(c.channel || 1);
   $('fLife').value = c.life || '';
+  $('keyHint').hidden = drum;
   $('keyHint').textContent = c.start
     ? 'Applied when a playhead starts here. Passing this cell again later does not reset it.'
     : c.setScale
@@ -1151,6 +1256,35 @@ function renderPanel() {
 
   renderCycleList(c);
   renderParams(c);
+}
+
+// Drum cells: one toggle per drum (keys 1-7)
+function renderDrumPick(c) {
+  const box = $('drumPick');
+  box.replaceChildren();
+  DRUM_IDS.forEach((id, i) => {
+    const b = document.createElement('button');
+    b.className = 'drumtoggle' + (c.drums?.includes(id) ? ' on' : '');
+    b.textContent = DRUM_NAMES[id];
+    b.title = `Key ${i + 1}`;
+    b.addEventListener('click', () => toggleDrum(c, id));
+    box.appendChild(b);
+  });
+  const hint = document.createElement('p');
+  hint.className = 'hint small';
+  hint.textContent = 'The drums this cell hits, all at once (none = a silent step). Keys 1–7 toggle them.';
+  box.appendChild(hint);
+}
+
+function toggleDrum(c, id) {
+  const on = !c.drums?.includes(id);
+  for (const k of state.selection.size > 1 ? state.selection : [key(c.q, c.r)]) {
+    const x = state.cells.get(k);
+    if (!x || !isDrumCell(x)) continue;
+    x.drums = on ? [...new Set([...(x.drums || []), id])] : (x.drums || []).filter(d => d !== id);
+  }
+  commit();
+  preview(c);
 }
 
 // Cycle mode: exits in order with a repeat count each, reorderable.
@@ -1214,6 +1348,7 @@ function showVelocity(c) {
 function renderParams(c) {
   const box = $('params');
   box.replaceChildren();
+  if (isDrumCell(c)) { renderDrumParams(c, box); return; }
   c.params.forEach((p, i) => {
     const row = document.createElement('div');
     row.className = 'param';
@@ -1279,6 +1414,57 @@ function renderParams(c) {
   $('addParam').disabled = c.params.length >= 4;
 }
 
+// Drum cells change drum sounds: each change is a CC on channel 10 (see
+// drumParamForCC), shown here as the drum parameter and its value.
+function renderDrumParams(c, box) {
+  c.params.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'param drumparam';
+    let m = drumParamForCC(p.cc);
+    const sel = document.createElement('select');
+    for (const g of DRUM_PARAM_LIST) {
+      const og = document.createElement('optgroup'); og.label = g.title;
+      for (const it of g.items) og.appendChild(new Option(`${g.title} · ${it.label}`, it.cc));
+      sel.appendChild(og);
+    }
+    if (!m) { p.cc = drumParamCC('kick', 'pitch'); m = drumParamForCC(p.cc); }
+    sel.value = String(p.cc);
+    const neutral = () => (p.rel ? 0 : specToCC(m.spec, DRUM_DEFAULTS[m.id][m.key]));
+    sel.addEventListener('change', () => { p.type = 'cc'; p.cc = +sel.value; m = drumParamForCC(p.cc); p.value = neutral(); commit(); });
+
+    const val = document.createElement('input');
+    val.type = 'range';
+    val.min = p.rel ? -127 : 0; val.max = 127; val.value = p.value;
+    val.title = p.rel ? 'Change from the current value, in steps of 1/127 of the range (double-click: none)' : 'Double-click: default';
+    const out = document.createElement('output');
+    const fmt = () => { out.textContent = p.rel ? signed(p.value) : m.spec[5](specFromCC(m.spec, p.value)); };
+    fmt();
+    val.addEventListener('input', () => { p.value = +val.value; fmt(); });
+    val.addEventListener('change', () => commit({ redrawPanel: false }));
+    val.addEventListener('dblclick', () => { p.value = neutral(); commit(); });
+
+    const opt = (label, prop, title) => {
+      const lab = document.createElement('label');
+      lab.className = 'check'; if (title) lab.title = title;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !!p[prop];
+      cb.addEventListener('change', () => { p[prop] = cb.checked; if (prop === 'rel') p.value = neutral(); commit(prop === 'rel' ? {} : { redrawPanel: false }); });
+      lab.append(cb, ` ${label}`);
+      return lab;
+    };
+    const opts = document.createElement('div');
+    opts.className = 'paramopts';
+    opts.append(opt('ramp', 'ramp'), opt('relative', 'rel', 'Add to (or subtract from) the current value instead of setting it'));
+
+    const del = document.createElement('button');
+    del.textContent = '×'; del.className = 'x';
+    del.addEventListener('click', () => { c.params.splice(i, 1); commit(); });
+    row.append(sel, del, val, out, opts);
+    box.appendChild(row);
+  });
+  $('addParam').disabled = c.params.length >= 4;
+}
+
 function clampInt(v, lo, hi, fallback) {
   const n = parseInt(v, 10);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
@@ -1333,7 +1519,11 @@ function bindPanel() {
     radio.addEventListener('change', withCell(c => { c.mode = radio.value; commit(); }));
   $('fDelete').addEventListener('click', deleteSelection);
   $('addParam').addEventListener('click', withCell(c => {
-    if (c.params.length < 4) c.params.push({ type: 'cc', cc: 1, value: 64, ramp: false, rel: false });
+    if (c.params.length >= 4) return;
+    if (isDrumCell(c)) {
+      const cc = drumParamCC('kick', 'pitch');
+      c.params.push({ type: 'cc', cc, value: specToCC(drumParamForCC(cc).spec, 0), ramp: false, rel: false });
+    } else c.params.push({ type: 'cc', cc: 1, value: 64, ramp: false, rel: false });
     commit();
   }));
 
@@ -1491,6 +1681,7 @@ function onKey(e) {
   }
   const c = selectedCell();
   if (!c) return;
+  if (/^[1-7]$/.test(e.key) && isDrumCell(c)) { toggleDrum(c, DRUM_IDS[+e.key - 1]); return; }
   switch (e.key) {
     case 'ArrowUp':
     case 'ArrowDown': {
@@ -1592,6 +1783,7 @@ function allNotesOff(at = nowSec()) {
 
 // Channel a cell's preview plays on: its own for start cells, otherwise the
 // first start cell's (a relative path's real channel depends on the playhead).
+const DRUM_NOTE_OF = { kick: 36, snare: 38, clap: 39, chh: 42, ohh: 46, perc: 37, crash: 49 };
 function previewChannel(c) {
   if (c.start) return (c.channel || 1) - 1;
   const s = [...state.cells.values()].find(x => x.start);
@@ -1609,6 +1801,14 @@ function endPreview() {
   preview_ = null;
 }
 function preview(c) {
+  if (isDrumCell(c)) { // play its drums
+    if (transport.playing || !c.drums?.length) return;
+    if (state.output === 'internal') ensureAudio();
+    const vel = c.velRel ? Math.min(127, Math.max(1, 100 + (c.velStep | 0))) : c.vel;
+    const t = nowSec();
+    for (const id of c.drums) sendMidi([0x99, DRUM_NOTE_OF[id], vel], t);
+    return;
+  }
   const note = nominalNote(c);
   if (transport.playing || note === null) return;
   if (state.output === 'internal') ensureAudio();
@@ -1662,6 +1862,13 @@ async function play() {
   if (state.randomizeSeed) {
     state.seed = 1 + Math.floor(Math.random() * 2 ** 31 - 1);
     $('seed').value = state.seed;
+  }
+  // every play starts from the saved sounds (cells may have moved them), and
+  // relative changes in cells start from those values
+  if (rack) {
+    rack.applySettings(state.synthSettings);
+    synthUI?.refresh();
+    engine.setCCInit(rack.ccStartValues());
   }
   engine.sync(state.cells.values(), state);
   engine.start(state.seed);
@@ -1730,6 +1937,8 @@ function stop({ finished = false } = {}) {
   visQueue.length = 0;
   playheads.clear();
   playheadsDirty = true;
+  // back to the saved sounds, after the last scheduled notes
+  if (rack) setTimeout(() => { if (!transport.playing) { rack.applySettings(state.synthSettings); synthUI?.refresh(); } }, (LOOKAHEAD + 0.05) * 1000);
   $('play').textContent = '▶ Play';
   document.body.classList.remove('playing');
   setStatus(finished ? 'Finished (all playheads ended)' : 'Stopped');
@@ -1998,7 +2207,7 @@ function frame() {
   while (visQueue.length && visQueue[0].t <= now) {
     const v = visQueue.shift();
     if (v.type === 'drum') { drumHit(v.note, now); continue; }
-    if (v.type === 'enter') playheads.set(v.id, { q: v.q, r: v.r, note: v.note, left: v.left, ch: v.ch });
+    if (v.type === 'enter') { playheads.set(v.id, { q: v.q, r: v.r, note: v.note, left: v.left, ch: v.ch }); flashCell(v.q, v.r, v.ch + 1); }
     else playheads.delete(v.id);
     playheadsDirty = true;
   }

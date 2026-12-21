@@ -1,6 +1,6 @@
 import { DrumKit } from './drums.js';
 import { FACTORY_PRESETS, RACK_PRESETS } from './presets.js';
-import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams } from './synth-params.js';
+import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams, paramToCC } from './synth-params.js';
 
 export { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS };
 
@@ -581,6 +581,18 @@ export class SynthRack {
 
   addListener(fn) { this.listeners.push(fn); }
 
+  // [[channel, cc, value]]: the CC values matching the current sounds, for
+  // mapped synth parameters and the drum parameters (relative changes in cells
+  // start from these)
+  ccStartValues() {
+    const out = [];
+    this.synths.forEach((s, ch) => {
+      for (const m of s.ccMap) if (m.param) out.push([ch, m.cc, paramToCC(m.param, s.params[m.param])]);
+    });
+    for (const [cc, v] of this.drums.ccValues()) out.push([this.drumChannel, cc, v]);
+    return out;
+  }
+
   handleMidi(bytes, time) {
     const status = bytes[0] & 0xF0;
     if (status < 0x80 || status === 0xF0) return;
@@ -588,10 +600,12 @@ export class SynthRack {
     const t = Math.max(time ?? 0, this.ctx.currentTime);
     if (ch === this.drumChannel) {
       for (const fn of this.listeners) fn(bytes, t);
-      // drums are one-shots: note-offs and controllers on this channel are ignored
+      // drums are one-shots (note-offs are ignored); CCs set drum parameters
       if (status === 0x90 && (bytes[2] ?? 0) > 0) {
         const id = this.drums.noteOn(bytes[1], bytes[2], t);
         this._display(t, s => { s.drumHits[id] = t; });
+      } else if (status === 0xB0) {
+        this.drums.controlChange(bytes[1], bytes[2] ?? 0, t);
       }
       return;
     }

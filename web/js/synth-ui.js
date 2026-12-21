@@ -478,6 +478,10 @@ export function mountSynthUI(roots, rack, { onActivity, onChange } = {}) {
       for (const [k, c] of controls) c.set(p[k]);
     }
     for (const s of rack.synths) if (s !== synth() || synthVisible()) s.paramsMoved = false;
+    if (rack.drums.paramsMoved && drumsVisible()) {
+      rack.drums.paramsMoved = false;
+      for (const [path, c] of voiceControls) { const [id, k] = path.split('.'); c.set(rack.drums.params[id][k]); }
+    }
     if (synthVisible()) {
       const s = synth().state;
       el.mMod.style.cssText = `left:0;width:${(s.mod / 127) * 100}%`;

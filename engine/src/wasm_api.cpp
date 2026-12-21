@@ -129,6 +129,19 @@ HS_EXPORT(hs_set_vel_step) void hs_set_vel_step(int q, int r, int relative, int 
     }
 }
 
+// Drums a playhead on channel 10 hits in this cell (bits: kick, snare, clap,
+// closed hat, open hat, perc, crash). Call after hs_set_cell.
+HS_EXPORT(hs_set_drums) void hs_set_drums(int q, int r, int mask)
+{
+    if (Cell* c = g_engine.cellAt(q, r)) c->drumMask = (uint8_t) (mask & ((1 << hexseq::kNumDrums) - 1));
+}
+
+// The value a CC starts from at every start (relative changes and ramps).
+HS_EXPORT(hs_set_cc_init) void hs_set_cc_init(int channel, int cc, int value)
+{
+    g_engine.setCCInit(channel, cc, value);
+}
+
 // relative: value is a change added to the channel's current value
 HS_EXPORT(hs_add_param) int hs_add_param(int q, int r, int type, int cc, int value, int ramp, int relative)
 {

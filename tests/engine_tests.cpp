@@ -1087,6 +1087,61 @@ static void testRelativeParams()
     CHECK((bend == std::vector<int>{ 1000, 2000 }));
 }
 
+// ---- drum cells and CC start values ---------------------------------------------------
+
+static void testDrumCells()
+{
+    std::printf("drums: a channel-10 playhead hits the cell's drums, ignoring pitch\n");
+    Engine& e = g_engine; e.init();
+    Cell a = relCell(0, 240, dirBit(E), true, 60, kChromatic); a.midiChannel = kDrumChannel;
+    a.drumMask = 0b0001001;                    // kick + closed hat
+    Cell b = relCell(5, 240, dirBit(W)); b.drumMask = 0b0000010; b.velocity = 70; // snare
+    Cell r = relCell(0, 240, dirBit(W)); r.drumMask = 0;
+    e.setCell(0, 0, a);
+    e.setCell(1, 0, b);
+    e.start(1);
+    auto ons = filter(renderAll(e, 960), isNoteOn);
+    std::vector<std::pair<int, int>> got; // (tick, note)
+    for (auto& ev : ons) { CHECK((ev.a & 0x0F) == kDrumChannel); got.push_back({ ev.tick, ev.b }); }
+    CHECK((got == std::vector<std::pair<int, int>>{ { 0, 36 }, { 0, 42 }, { 240, 38 }, { 480, 36 }, { 480, 42 }, { 720, 38 } }));
+    for (auto& ev : ons) if (ev.b == 38) CHECK(ev.c == 70);
+}
+
+static void testDrumCellEmptyAndSynthPassing()
+{
+    std::printf("drums: an empty drum cell is silent; synth playheads play the notes\n");
+    Engine& e = g_engine; e.init();
+    Cell a = relCell(0, 240, dirBit(E), true, 60, kChromatic); a.midiChannel = kDrumChannel; a.drumMask = 1;
+    Cell gap = relCell(0, 240, 0); gap.drumMask = 0;
+    e.setCell(0, 0, a);
+    e.setCell(1, 0, gap);
+    Cell s = relCell(0, 240, dirBit(E), true, 60, kChromatic); s.midiChannel = 0; s.drumMask = 0b1111111;
+    e.setCell(0, 2, s);
+    e.setCell(1, 2, relCell(2, 240, 0));
+    e.start(1);
+    auto ons = filter(renderAll(e, 2000), isNoteOn);
+    int drums = 0, synth = 0;
+    for (auto& ev : ons) ((ev.a & 0x0F) == kDrumChannel ? drums : synth)++;
+    CHECK(drums == 1);   // kick at the start, nothing in the empty cell
+    CHECK(synth == 2);   // 60, 62: the drum mask means nothing on channel 1
+}
+
+static void testCCInitAndReset()
+{
+    std::printf("params: relative CCs start from setCCInit at every start\n");
+    Engine& e = g_engine; e.init();
+    auto withParam = [](Cell c, Param p) { c.numParams = 1; c.params[0] = p; return c; };
+    e.setCell(0, 0, withParam(makeCell(60, 100, ExitMode::Cycle, dirBit(E), true), Param{ ParamType::CC, 30, 5, false, true }));
+    e.setCell(1, 0, withParam(makeCell(60, 100, ExitMode::Cycle, 0), Param{ ParamType::CC, 30, 5, false, true }));
+    e.setCCInit(0, 30, 64);
+    for (int run = 0; run < 2; ++run) {
+        e.start(1);
+        std::vector<int> v;
+        for (auto& ev : renderAll(e, 1000)) if (ev.kind == kEventMidi && (ev.a & 0xF0) == 0xB0 && ev.b == 30) v.push_back(ev.c);
+        CHECK((v == std::vector<int>{ 69, 74 }));   // the same on the second run
+    }
+}
+
 int main()
 {
     testLinearChainEnds();
@@ -1133,6 +1188,9 @@ int main()
     testCellLifetimeLeavesFamily();
     testRelativeVelocity();
     testRelativeParams();
+    testDrumCells();
+    testDrumCellEmptyAndSynthPassing();
+    testCCInitAndReset();
     if (g_failures == 0) std::printf("\nAll tests passed.\n");
     else std::printf("\n%d check(s) failed.\n", g_failures);
     return g_failures == 0 ? 0 : 1;

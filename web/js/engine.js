@@ -1,5 +1,8 @@
 // Loads the C++ engine (WebAssembly) and wraps its flat C API.
 
+// drum cell bits, in the engine's order (kick, snare, clap, closed hat, open hat, perc, crash)
+const DRUM_BITS = { kick: 1, snare: 2, clap: 4, chh: 8, ohh: 16, perc: 32, crash: 64 };
+
 export const EVENT_MIDI = 0;
 export const EVENT_ENTER = 1;
 export const EVENT_END = 2;
@@ -48,6 +51,7 @@ export class Engine {
       ex.hs_set_cell(c.q, c.r, pitchMode, pitchMode === 1 ? c.note : c.step,
         c.vel, c.gate, c.dur, MODE_INDEX[c.mode] ?? 1, mask, c.start ? 1 : 0);
       ex.hs_set_vel_step(c.q, c.r, c.velRel ? 1 : 0, c.velStep | 0);
+      ex.hs_set_drums(c.q, c.r, (c.drums || []).reduce((m, id) => m | (DRUM_BITS[id] ?? 0), 0));
       ex.hs_set_scale(c.q, c.r, c.setScale ? 1 : 0, c.root, scaleIndex(c.scale));
       // start cells: lifetime of what starts there; other cells may set a new one for passing playheads
       ex.hs_set_lifetime(c.q, c.r, !c.start && c.setLife ? 1 : 0, c.start || c.setLife ? (c.life | 0) : 0);
@@ -83,6 +87,13 @@ export class Engine {
   drumsAudible() { return this.ex.hs_drums_audible() === 1; }
 
   start(seed) { this.ex.hs_start(seed >>> 0); }
+
+  // [[channel 0-15, cc, value]]: what CCs start from at every start (others start at 0)
+  setCCInit(list) {
+    for (const [ch, cc] of this._ccInit || []) this.ex.hs_set_cc_init(ch, cc, 0);
+    this._ccInit = list;
+    for (const [ch, cc, v] of list) this.ex.hs_set_cc_init(ch, cc, v);
+  }
   render(toTick) { return this._read(this.ex.hs_render(toTick)); }
   stop(atTick) { return this._read(this.ex.hs_stop(atTick)); }
   activePlayheads() { return this.ex.hs_active_playheads(); }

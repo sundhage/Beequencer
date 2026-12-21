@@ -12,8 +12,12 @@
 
 namespace hexseq {
 
-constexpr int kEngineVersion = 17;    // bump on behaviour changes (shown in the UI)
+constexpr int kEngineVersion = 18;    // bump on behaviour changes (shown in the UI)
 constexpr int kPPQ           = 960;   // ticks per quarter note
+constexpr int kDrumChannel   = 9;     // MIDI channel 10: playheads on it play drum cells
+constexpr int kNumDrums      = 7;     // drums a cell can hit (bits of Cell::drumMask)
+// GM notes for the drum bits: kick, snare, clap, closed hat, open hat, perc, crash
+constexpr uint8_t kDrumNotes[kNumDrums] = { 36, 38, 39, 42, 46, 37, 49 };
 // The grid is sparse: coordinates are practically unbounded, the number of
 // cells is capped. Cells live in a fixed-size hash table, so editing never
 // allocates.
@@ -106,6 +110,8 @@ struct Cell {
     uint8_t  midiChannel;// start cell: MIDI channel 0..15 for everything started here
     uint8_t  velocity;   // 1..127 (absolute)
     bool     velRelative;// velocity = playhead's last velocity + velStep (clamped to 1..127)
+    uint8_t  drumMask;   // drums hit by a playhead on the drum channel (bits, see kDrumNotes);
+                         // such playheads ignore the cell's pitch, other playheads ignore this
     int8_t   velStep;
     uint8_t  gatePct;    // 1..100, note length as % of duration
     int32_t  durTicks;   // how long the playhead stays in this cell
@@ -183,6 +189,9 @@ public:
     // another. 1..kMaxPlayheads; the pool of kMaxPlayheads is shared.
     void setMaxPlayheads(int n);
     void setMerge(bool merge);     // playheads on the same channel entering the same cell on the same tick merge
+    // Value a CC is assumed to have when playback starts (relative changes and
+    // ramps start from it). Lets the host match the synth's current settings.
+    void setCCInit(int channel, int cc, int value);
     void setChannel(int ch);       // fallback MIDI channel 0..15 (start cells set their own)
 
     // ---- Transport -------------------------------------------------------
@@ -263,7 +272,8 @@ private:
     bool     merge_;
     int      channel_;
 
-    int      ccValue_[16][128];  // last value per channel, for ramps
+    int      ccValue_[16][128];  // last value per channel, for ramps and relative changes
+    uint8_t  ccInit_[16][128];   // what ccValue_ starts from at every start()
     int      pitchBend_[16];
 
     Queued   queue_[kQueueSize];

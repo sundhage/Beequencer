@@ -161,3 +161,53 @@ export function ccToParam(key, value) {
 
 // The CCs the synths already answer to without a mapping (a mapping takes over).
 export const BUILTIN_CCS = { 1: 'mod wheel (vibrato)', 7: 'volume', 64: 'sustain', 74: 'brightness' };
+
+// ---- drum parameters as CCs on channel 10 ----------------------------------------------
+// Drum cells change drum sounds by sending CCs on channel 10, so the same pattern
+// also drives an external drum machine. Each drum has a block of 8 CCs from 20:
+// kick 20-27, snare 28-35, clap 36-43, closed hat 44-51, open hat 52-59,
+// perc 60-67, crash 68-75, in the order of its controls (level, pitch, decay,
+// tone, pan, then the drum's own ones).
+export const DRUM_IDS = ['kick', 'snare', 'clap', 'chh', 'ohh', 'perc', 'crash'];
+export const DRUM_NAMES = { kick: 'Kick', snare: 'Snare', clap: 'Clap', chh: 'Closed hat', ohh: 'Open hat', perc: 'Perc', crash: 'Crash' };
+const DRUM_CC_BASE = 20;
+export const drumParamCC = (id, key) => {
+  const d = DRUM_IDS.indexOf(id), k = DRUM_SPECS[id]?.findIndex(s => s[0] === key) ?? -1;
+  return d < 0 || k < 0 ? -1 : DRUM_CC_BASE + d * 8 + k;
+};
+export function drumParamForCC(cc) {
+  const i = cc - DRUM_CC_BASE;
+  if (i < 0 || i >= DRUM_IDS.length * 8) return null;
+  const id = DRUM_IDS[Math.floor(i / 8)], spec = DRUM_SPECS[id][i % 8];
+  return spec ? { id, key: spec[0], spec } : null;
+}
+
+// numeric control spec: CC value 0..127 <-> parameter value
+export function specFromCC(spec, value) {
+  const x = Math.max(0, Math.min(127, value)) / 127;
+  const [, , a, b, step, , scale] = spec;
+  let v = scale === 'log' ? a * Math.pow(b / a, x) : a + x * (b - a);
+  if (step > 0) v = Math.round(v / step) * step;
+  return scale === 'log' ? +v.toPrecision(3) : +v.toFixed(4);
+}
+export function specToCC(spec, v) {
+  const [, , a, b, , , scale] = spec;
+  const x = scale === 'log' ? Math.log(Math.max(a, v) / a) / Math.log(b / a) : (v - a) / (b - a);
+  return Math.max(0, Math.min(127, Math.round(x * 127)));
+}
+
+// Every drum parameter: [{ cc, id, key, label }] grouped by drum, for menus
+export const DRUM_PARAM_LIST = DRUM_IDS.map(id => ({
+  id, title: DRUM_NAMES[id],
+  items: DRUM_SPECS[id].map(s => ({ cc: drumParamCC(id, s[0]), key: s[0], label: s[1] })),
+}));
+
+// synth parameter value -> CC value (inverse of ccToParam), for the engine's start values
+export function paramToCC(key, v) {
+  const spec = SYNTH_SPEC.get(key);
+  if (!spec) return 0;
+  const [, , a, b] = spec;
+  if (a === 'select') return Math.min(127, Math.round(((Math.max(0, b.indexOf(v)) + 0.5) / b.length) * 127));
+  if (a === 'check') return v ? 127 : 0;
+  return specToCC(spec, v);
+}

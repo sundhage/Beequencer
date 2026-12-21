@@ -72,7 +72,7 @@ void Engine::init()
     merge_ = true;
     channel_ = 0;
     for (int ch = 0; ch < 16; ++ch) {
-        for (int i = 0; i < 128; ++i) ccValue_[ch][i] = 0;
+        for (int i = 0; i < 128; ++i) { ccValue_[ch][i] = 0; ccInit_[ch][i] = 0; }
         pitchBend_[ch] = 0;
     }
     queueCount_ = 0;
@@ -159,6 +159,7 @@ bool Engine::setCell(int q, int r, const Cell& cell)
     if (c.isStart) c.setsLifetime = false;
     else if (!c.setsLifetime) c.lifetime = 0;
     if (c.midiChannel > 15) c.midiChannel = 0;
+    c.drumMask &= (uint8_t) ((1u << kNumDrums) - 1);
     c.velocity = (uint8_t) clampi(c.velocity, 1, 127);
     c.gatePct = (uint8_t) clampi(c.gatePct, 1, 100);
     if (c.durTicks < 1) c.durTicks = 1;
@@ -225,6 +226,10 @@ void Engine::start(uint32_t seed)
     renderedTo_ = 0;
     for (int i = 0; i < kMaxPlayheads; ++i) playheads_[i] = Playhead{};
     for (int i = 0; i < kTableSize; ++i) runState_[i].key = kEmptyKey;
+    for (int ch = 0; ch < 16; ++ch) {
+        for (int i = 0; i < 128; ++i) ccValue_[ch][i] = ccInit_[ch][i];
+        pitchBend_[ch] = 0;
+    }
 
     // Start cells in a fixed order (by q, then r) so playhead ids and thus
     // playback are deterministic regardless of the table layout.
@@ -441,10 +446,27 @@ void Engine::releaseHeld(Playhead& p, int32_t tick)
 
 // Note-on/off for the cell just entered. Called once the next cell is known,
 // because a note followed by a hold cell must not get its note-off yet.
+void Engine::setCCInit(int channel, int cc, int value)
+{
+    if (channel < 0 || channel > 15 || cc < 0 || cc > 127) return;
+    ccInit_[channel][cc] = (uint8_t) clampi(value, 0, 127);
+}
+
 void Engine::scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, bool nextIsHold)
 {
     int32_t gate = (int32_t) ((int64_t) c.durTicks * c.gatePct / 100);
     if (gate < 1) gate = 1;
+    if (p.channel == kDrumChannel) { // drum cell: hit its drums, no pitch, no holds
+        releaseHeld(p, t);
+        if (c.drumMask == 0) return;
+        p.velocity = c.velRelative ? clampi(p.velocity + c.velStep, 1, 127) : c.velocity;
+        for (int i = 0; i < kNumDrums; ++i) {
+            if (!(c.drumMask & (1u << i))) continue;
+            enqueue(t, kPrioNoteOn, kEventMidi, 0x90 | kDrumChannel, kDrumNotes[i], p.velocity, 0, p.lineage);
+            enqueue(t + gate, kPrioNoteOff, kEventMidi, 0x80 | kDrumChannel, kDrumNotes[i], 0, 0, p.lineage);
+        }
+        return;
+    }
     if (note >= 0) {
         releaseHeld(p, t);
         p.velocity = c.velRelative ? clampi(p.velocity + c.velStep, 1, 127) : c.velocity;
@@ -511,7 +533,10 @@ void Engine::advance(Playhead& p)
         p.lineage = nextPlayheadId_++;
     }
 
-    const int note = resolvePitch(p, *c);
+    // drum playheads play the cell's drums and leave pitch alone
+    int note = -1;
+    if (p.channel == kDrumChannel) p.fresh = false;
+    else note = resolvePitch(p, *c);
     const int remaining = p.lifetime > 0 ? p.lifetime - p.steps : -1;
     enqueue(t, kPrioEnter, kEventEnter, p.id, p.q, p.r, note, p.lineage, remaining, p.channel);
 
@@ -582,7 +607,7 @@ void Engine::advance(Playhead& p)
     p.r += kDirR[chosen];
 
     const Cell* next = cellAt(p.q, p.r);
-    scheduleNotes(p, *c, note, t, next && next->pitchMode == PitchMode::Hold);
+    scheduleNotes(p, *c, note, t, p.channel != kDrumChannel && next && next->pitchMode == PitchMode::Hold);
 }
 
 bool Engine::drumsAudible() const

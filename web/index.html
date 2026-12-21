@@ -111,8 +111,11 @@
           <button id="fDelete" class="danger">Delete</button>
         </div>
 
+        <p id="worldHint" class="hint small worldhint" hidden></p>
         <fieldset>
-          <legend>Pitch</legend>
+          <legend id="pitchLegend">Pitch</legend>
+          <div id="drumPick" class="drumpick" hidden></div>
+          <div id="pitchOnly">
           <div class="row">
             <label class="check"><input type="radio" name="pitch" value="rel"> relative</label>
             <label class="check"><input type="radio" name="pitch" value="abs"> static note</label>
@@ -131,11 +134,12 @@
             <span id="fNoteName" class="notename"></span>
             <span class="hint">relative steps continue from here</span>
           </div>
+          </div>
           <div class="row">
             <label class="grow">Velocity <input id="fVel" type="range" min="1" max="127"><output id="oVel"></output></label>
             <label class="check" title="Change the velocity of the playhead's previous note (+/−) instead of setting it"><input id="fVelRel" type="checkbox"> relative</label>
           </div>
-          <div class="row">
+          <div class="row" id="gateRow">
             <label class="grow">Gate <input id="fGate" type="range" min="1" max="100"><output id="oGate"></output></label>
           </div>
           <div class="row">
@@ -144,7 +148,7 @@
         </fieldset>
 
         <fieldset>
-          <legend>Key</legend>
+          <legend id="keyLegend">Key</legend>
           <div class="row" id="setScaleRow">
             <label class="check"><input id="fSetScale" type="checkbox"> change key here</label>
           </div>
@@ -156,7 +160,8 @@
           <p id="keyHint" class="hint small"></p>
           <div class="row" id="chanRow">
             <label>Synth / channel <select id="fChannel">
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="1">1 · Synth 1</option><option value="2">2 · Synth 2</option><option value="3">3 · Synth 3</option>
+              <option value="10">10 · Drums</option>
             </select></label>
             <span class="hint">everything started here plays on this channel</span>
           </div>

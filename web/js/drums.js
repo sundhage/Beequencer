@@ -3,7 +3,7 @@
 // pitch, decay, tone, pan and a few drum-specific ones) and its own level and
 // pan on the way to the kit output.
 
-import { DRUM_DEFAULTS, normalizeKitParams } from './synth-params.js';
+import { DRUM_DEFAULTS, normalizeKitParams, drumParamForCC, specFromCC, drumParamCC, specToCC, DRUM_SPECS } from './synth-params.js';
 
 export const DRUM_VOICES = [
   // id, name, default GM note
@@ -76,6 +76,29 @@ export class DrumKit {
   }
 
   getParams() { return JSON.parse(JSON.stringify(this.params)); }
+
+  // A CC on channel 10 sets one drum parameter (see drumParamForCC). It is set
+  // at once: hits are built when they are scheduled, in time order, so a hit at
+  // the same moment already uses it; level and pan follow at the CC's time.
+  controlChange(cc, value, t) {
+    const m = drumParamForCC(cc);
+    if (!m) return false;
+    this.params[m.id][m.key] = specFromCC(m.spec, value);
+    if (m.key === 'level' || m.key === 'pan') {
+      const node = m.key === 'level' ? this.vout[m.id].gain.gain : this.vout[m.id].pan.pan;
+      node.setTargetAtTime(this.params[m.id][m.key], Math.max(t, this.ctx.currentTime), 0.01);
+    }
+    this.paramsMoved = true;
+    return true;
+  }
+
+  // CC values matching the current drum settings: [[cc, value]]
+  ccValues() {
+    const out = [];
+    for (const [id, p] of Object.entries(this.params))
+      for (const spec of DRUM_SPECS[id]) out.push([drumParamCC(id, spec[0]), specToCC(spec, p[spec[0]])]);
+    return out;
+  }
 
   // Returns the voice id that was played (or null).
   noteOn(note, velocity, t) {

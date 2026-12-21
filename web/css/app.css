@@ -498,3 +498,19 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 .drumbar #dChannel { width: 48px; }
 .drumbar { gap: 8px 10px; }
 .drumbar .rowbreak { flex-basis: 100%; height: 0; }
+
+/* ---- worlds: channel colours on cells, flashes, drum cells, conflicts ---------------------- */
+.tint { fill-opacity: 0.2; pointer-events: none; }
+.hex.cell.lit + .tint, .hex.cell.sel + .tint { fill-opacity: 0.3; }
+.flash { pointer-events: none; fill-opacity: 0; animation: cellflash 0.42s ease-out; }
+@keyframes cellflash { from { fill-opacity: 0.6; } to { fill-opacity: 0; } }
+.hex.cell.orphan { fill: #2a2622; stroke-dasharray: 4 3; }
+.hex.cell.conflict { stroke: #ff5a5a !important; stroke-width: 3; stroke-dasharray: 6 4; }
+.note.drums { font-size: 12px; letter-spacing: 0.02em; }
+.worldhint { padding: 8px 10px; border-radius: 10px; background: #2b2520; margin: 0 0 10px; }
+.worldhint.both { border: 1px solid #ff5a5a; color: #ffb3b3; }
+.drumpick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
+.drumpick .hint { grid-column: 1 / -1; margin: 2px 0 0; }
+.drumtoggle { padding: 7px 8px; border-radius: 10px; font-weight: 600; }
+.drumtoggle.on { background: #ff8a5c; border-color: #ff8a5c; color: #2a2116; }
+.param.drumparam select { grid-column: 1 / 4; min-width: 0; }
