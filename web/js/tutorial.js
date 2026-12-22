@@ -357,9 +357,9 @@ function lessons(api) {
           cell(1, 0, { ...d, drums: [] }, 'SE'),
           cell(1, 1, { ...d, drums: [] }, 'W'),
           cell(0, 1, { ...d, drums: [] }, 'NW'),
-          cell(3, 0, { ...d, drums: ['chh'], vel: 80 }, 'E'),
-          cell(4, 0, { ...d, drums: ['chh'], vel: 60 }, 'SW'),
-          cell(3, 1, { ...d, drums: ['chh'], vel: 60 }, 'NW'),
+          cell(3, 0, { dur: 240, drums: ['chh'], vel: 80 }, 'E'),   // 1/16
+          cell(4, 0, { dur: 240, drums: ['chh'], vel: 60 }, 'SW'),
+          cell(3, 1, { dur: 240, drums: ['chh'], vel: 60 }, 'NW'),
         ];
       },
       steps: [
@@ -388,7 +388,7 @@ function lessons(api) {
           check: ctx => ctx.plays > 0,
         },
         {
-          text: 'The three grey cells on the right are a hi-hat loop that no start cell reaches (so they still look like note cells). Select the first of them, tick <b>start cell</b> (or press <b>S</b>) and set its channel to <b>10 · Drums</b>.',
+          text: 'The three grey cells on the right are a hi-hat loop of sixteenth notes that no start cell reaches (so they still look like note cells). Select the first of them, tick <b>start cell</b> (or press <b>S</b>) and set its channel to <b>10 · Drums</b>.',
           target: '#chanRow',
           panel: true,
           ghosts: [[3, 0]],
@@ -396,7 +396,7 @@ function lessons(api) {
           showMe: m => { api.selectCell(3, 0); m.set(3, 0, { start: true, channel: 10 }); },
         },
         {
-          text: 'Press <b>Play</b>: three hats against four beats. The two loops drift apart and meet again every twelve steps, a <b>polyrhythm</b> no step grid would give you.',
+          text: 'Press <b>Play</b>: sixteenth hats grouped in threes against the beat. The accent shifts every time round, and the two loops line up again only after three passes of the beat loop: a <b>polyrhythm</b> no step grid would give you.',
           target: '#play',
           check: ctx => ctx.plays > 0,
         },
