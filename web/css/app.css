@@ -32,7 +32,7 @@ body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 12px;
+  gap: 10px 10px;
   padding: 10px 16px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
@@ -536,3 +536,25 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 .demoitem b { font-size: 14px; }
 .demoitem span { color: var(--muted); font-size: 12px; }
 .demoitem:hover { border-color: var(--honey); }
+
+/* ---- Learn mode ------------------------------------------------------------------------- */
+.tutor {
+  position: absolute; left: 14px; bottom: 44px; z-index: 6; width: min(380px, calc(100% - 28px));
+  background: #2d2720; border: 2px solid var(--honey); border-radius: 16px; padding: 12px 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); transition: border-color 0.2s;
+}
+.tutorhead { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.tutortitle { font-weight: 800; color: var(--honey); flex: 1; }
+.tutorcount { color: var(--muted); font-size: 12px; }
+.tutortext { line-height: 1.45; font-size: 14px; }
+.tutortext b { color: #fff6e0; }
+.tutorfoot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.tutor.passed { border-color: #6fdc8c; }
+.tutor.passed .tutorcount::after { content: '  ✓'; color: #6fdc8c; font-weight: 800; }
+.tutor.finished { border-color: #6fdc8c; }
+.tut-target { outline: 3px solid var(--honey) !important; outline-offset: 3px; border-radius: 10px; animation: tutpulse 1.1s ease-in-out infinite; }
+@keyframes tutpulse { 50% { outline-color: rgba(255, 204, 51, 0.25); } }
+.ghost { fill: rgba(255, 204, 51, 0.12); stroke: var(--honey); stroke-width: 2.5; stroke-dasharray: 5 4; pointer-events: none; animation: ghostpulse 1.2s ease-in-out infinite; }
+@keyframes ghostpulse { 50% { fill-opacity: 0.02; stroke-opacity: 0.35; } }
+body.playmode #learn { display: none !important; }
+.bar #output { max-width: 122px; }

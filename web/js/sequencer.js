@@ -5,6 +5,7 @@ import { voiceForNote } from './drums.js';
 import { DRUM_IDS, DRUM_NAMES, DRUM_PARAM_LIST, DRUM_DEFAULTS, drumParamForCC, drumParamCC, specFromCC, specToCC } from './synth-params.js';
 import * as H from './hexgrid.js';
 import { makeShareLink, readSharedPattern, clearShareFragment } from './share.js';
+import { createTutor } from './tutorial.js';
 import { SCALES, scaleById, noteFromDegree } from './scales.js';
 
 // ---------------------------------------------------------------------------
@@ -282,8 +283,13 @@ function loadLocal() {
 // commit and preview wait for the last one: the outlined cell.
 let batching = false;
 
+let setPanelMin = () => {}; // set up in bindPanel()
+const PANEL_MIN_KEY = 'hexseq.panelMin';
+let tutor = null;           // Learn mode (see createTutor)
+
 function commit({ redrawPanel = true } = {}) {
   if (batching) return;
+  setTimeout(() => tutor?.notify('change'));
   recordHistory();
   if (engine) engine.sync(state.cells.values(), state);
   renderGrid();
@@ -558,6 +564,7 @@ for (const [id, cls] of [['arrow-link', 'link'], ['arrow-link-remove', 'link rem
 const gEmpty = el('g', { class: 'empties' }, svg); // empty positions in view
 const gHex = el('g', {}, svg);                     // cells
 const gStart = el('g', { class: 'startglow' }, svg); // glowing outlines of start cells, above all cells
+const gGhost = el('g', { class: 'ghosts' }, svg);   // Learn mode: hexes to draw on
 const gFlash = el('g', { class: 'flashes' }, svg);  // cells lighting up as playheads pass
 const gArrows = el('g', { class: 'arrows' }, svg);
 const gLabels = el('g', { class: 'labels' }, svg);
@@ -1606,8 +1613,7 @@ function bindPanel() {
     setStatus('New pattern. Ctrl+Z brings the old one back.');
   });
   // right panel: minimize / expand (remembered)
-  const PANEL_MIN_KEY = 'hexseq.panelMin';
-  const setPanelMin = min => {
+  setPanelMin = min => {
     document.querySelector('.panel').classList.toggle('minimized', min);
     $('pMin').textContent = min ? '◂' : '▸';
     $('pMin').title = min ? 'Expand the panel' : 'Minimize the panel';
@@ -1925,6 +1931,7 @@ async function play() {
   $('play').textContent = '■ Stop';
   document.body.classList.add('playing');
   setStatus('Playing');
+  tutor?.notify('play');
 }
 
 function schedule() {
@@ -1997,6 +2004,7 @@ function stop({ finished = false } = {}) {
   playheads.clear();
   playheadsDirty = true;
   scheduleSoundReset();
+  setTimeout(() => tutor?.notify('stop'));
   $('play').textContent = '▶ Play';
   document.body.classList.remove('playing');
   setStatus(finished ? 'Finished (all playheads ended)' : 'Stopped');
@@ -2255,6 +2263,65 @@ function restoreBackup() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Learn mode: guided lessons (tutorial.js)
+
+function setupLearn() {
+  tutor = createTutor({
+    state, key,
+    newCell: (q, r) => newCell(q, r),
+    neighbor: (q, r, d) => H.neighbor(q, r, d),
+    mount: el => document.querySelector('.gridwrap').appendChild(el),
+    isPlaying: () => transport.playing,
+    loadCells(cells) {
+      if (transport.playing) stop();
+      state.cells.clear();
+      for (const c of cells) state.cells.set(key(c.q, c.r), c);
+      state.title = ''; state.description = '';
+      // lessons use the standard sounds and a calm tempo (what was open is in the backup)
+      state.bpm = 110;
+      state.synthSettings = defaultRackSettings();
+      applySynthSettings();
+      syncSettingsUI();
+      clearSelection();
+      state.view = null;
+      commit();
+      fitView();
+    },
+    mutate(fn) { fn(state); commit(); },
+    selectCell(q, r) { if (state.cells.has(key(q, r))) { selectOnly(key(q, r)); commit(); } },
+    selectNone() { clearSelection(); commit(); },
+    ensurePanel() { setPanelMin(false); },
+    setGhosts(list) {
+      gGhost.replaceChildren();
+      for (const [q, r] of list) {
+        const { x, y } = H.hexToPixel(q, r, HEX);
+        el('polygon', { points: H.cornerPoints(x, y, HEX - 3), class: 'ghost' }, gGhost);
+      }
+    },
+    backup() { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(serialize())); } catch { /* ignore */ } },
+    offerRestore() { showToast('Left the lesson.', 'Restore my previous pattern', restoreBackup); },
+  });
+  $('learn').addEventListener('click', openLearnDialog);
+}
+
+function openLearnDialog() {
+  const list = $('learnList');
+  list.replaceChildren();
+  tutor.lessons().forEach((l, i) => {
+    const b = document.createElement('button');
+    b.className = 'demoitem';
+    const t = document.createElement('b');
+    t.textContent = `${i + 1}. ${l.title}${l.done ? '  ✓' : ''}`;
+    const d = document.createElement('span');
+    d.textContent = l.blurb;
+    b.append(t, d);
+    b.addEventListener('click', () => { $('learnDialog').close(); tutor.start(l.id); });
+    list.appendChild(b);
+  });
+  $('learnDialog').showModal();
+}
+
 function bindShare() {
   $('share').addEventListener('click', openShareDialog);
   $('shareCopy').addEventListener('click', copyShareLink);
@@ -2278,7 +2345,7 @@ function setupPlayView() {
 
 // Small debug hook for the browser console (and tests)
 window.beequencer = window.hexseq = {
-  get audioCtx() { return audioCtx; }, get rack() { return rack; }, transport, state,
+  get audioCtx() { return audioCtx; }, get rack() { return rack; }, get tutor() { return tutor; }, transport, state,
 };
 
 async function boot() {
@@ -2289,6 +2356,7 @@ async function boot() {
   bindDrums();
   bindTabs();
   bindShare();
+  setupLearn();
   renderGrid();
   updateViewBox();
   renderPanel();

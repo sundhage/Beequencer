@@ -89,6 +89,20 @@ saved sounds once the last notes have faded (the longest release or drum tail).
 A Play before that resets them right away, so every Play starts from the saved
 sounds.
 
+## Learn
+
+**🎓 Learn** in the header opens short guided lessons. Each starts from a small
+pattern (with the standard sounds) and a card beside the grid says what to try:
+the button or field to use is highlighted, hexes to draw on pulse, and the card
+moves on by itself when the pattern shows the step is done. **Show me** does a step
+for you, **Skip ›** jumps ahead, **×** leaves; the notice then offers to bring back
+what was open before. Finished lessons get a ✓ in the list (kept in the browser).
+
+The basics so far: 1. Cells and playheads, 2. Loops, 3. Melody (relative steps,
+scales, loops that don't drift), 4. Rests and holds. Lessons live in
+`web/js/tutorial.js`: a lesson is a starting pattern plus steps with a text, an
+optional highlight, a check on the pattern and a "Show me" action.
+
 ## Demos
 
 **Demo…** opens a popup with every pattern in `web/demos/`. To add one, save it
