@@ -339,7 +339,7 @@ static std::vector<int> noteOns(Engine& e, int32_t toTick)
 static void testScaleMath()
 {
     std::printf("scale degree <-> note conversion\n");
-    PitchState ps{ 57, kMinPenta, 0 }; // A3 minor pentatonic: A C D E G
+    PitchState ps{ 57, kMinPenta, 0, 0 }; // A3 minor pentatonic: A C D E G
     const int expect[11] = { 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81 };
     for (int d = 0; d < 11; ++d) { ps.degree = d; CHECK(noteFromDegree(ps) == expect[d]); }
     ps.degree = -1; CHECK(noteFromDegree(ps) == 55); // G3
@@ -403,6 +403,26 @@ static void testStaticNoteAndRest()
     const int expect[5] = { 60, 69, 71, 66, 67 };
     CHECK(n.size() == 5);
     for (size_t i = 0; i < n.size() && i < 5; ++i) CHECK(n[i] == expect[i]);
+}
+
+static void testOutOfScaleStaticThenRelative()
+{
+    std::printf("static note outside the scale: step 0 repeats it, +/-1 go to the scale notes around it\n");
+    Engine& e = g_engine; e.init();
+    e.setCell(0, 0, relCell(0, 100, dirBit(E), true, 57, kMinPenta)); // A3, A minor pentatonic: A C D E G
+    Cell st = relCell(0, 100, dirBit(E));
+    st.pitchMode = PitchMode::Static; st.staticNote = 65;               // F4, not in the scale
+    e.setCell(1, 0, st);
+    e.setCell(2, 0, relCell(0, 100, dirBit(E)));                       // F4 again
+    e.setCell(3, 0, relCell(0, 100, dirBit(E)));                       // F4 again
+    e.setCell(4, 0, relCell(-1, 100, dirBit(E)));                      // E4 (scale note below)
+    e.setCell(5, 0, st);                                               // F4
+    e.setCell(6, 0, relCell(1, 100, 0));                               // G4 (scale note above)
+    e.start(1);
+    auto n = noteOns(e, 2000);
+    const int expect[7] = { 57, 65, 65, 65, 64, 65, 67 };
+    CHECK(n.size() == 7);
+    for (size_t i = 0; i < n.size() && i < 7; ++i) CHECK(n[i] == expect[i]);
 }
 
 static void testKeyChange()
@@ -1160,6 +1180,7 @@ int main()
     testRelativeStepsFromPreviousNote();
     testPentatonicOctave();
     testStaticNoteAndRest();
+    testOutOfScaleStaticThenRelative();
     testKeyChange();
     testForkInheritsPitch();
     testEnterEventCarriesNote();

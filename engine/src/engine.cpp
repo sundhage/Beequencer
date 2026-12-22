@@ -41,7 +41,7 @@ int noteFromDegree(const PitchState& ps)
     const ScaleDef& sc = kScales[ps.scale];
     const int oct = floorDiv(ps.degree, sc.len);
     const int idx = ps.degree - oct * sc.len;
-    return ps.root + 12 * oct + sc.steps[idx];
+    return ps.root + 12 * oct + sc.steps[idx] + ps.offset;
 }
 
 int degreeForNote(const PitchState& ps, int midiNote)
@@ -268,7 +268,7 @@ int Engine::spawn(int q, int r, int32_t tick, const Playhead* parent)
             p.r = r;
             p.nextTick = tick;
             p.fresh = parent == nullptr;
-            p.pitch = parent ? parent->pitch : PitchState{ 60, 0, 0 };
+            p.pitch = parent ? parent->pitch : PitchState{ 60, 0, 0, 0 };
             p.lineage = parent ? parent->lineage : p.id;
             p.steps = parent ? parent->steps : 0;
             p.lifetime = parent ? parent->lifetime : 0;
@@ -369,6 +369,7 @@ int Engine::resolvePitch(Playhead& p, const Cell& c)
         ps.root = c.root;
         ps.scale = c.scale;
         ps.degree = 0;
+        ps.offset = 0;
     }
     p.fresh = false;
 
@@ -379,7 +380,9 @@ int Engine::resolvePitch(Playhead& p, const Cell& c)
         const int pc = c.root % 12;
         ps.root = current - (((current - pc) % 12) + 12) % 12; // root at or below current
         ps.scale = c.scale;
+        ps.offset = 0;
         ps.degree = degreeForNote(ps, current);
+        ps.offset = current - noteFromDegree(ps);
     }
 
     switch (c.pitchMode) {
@@ -387,11 +390,22 @@ int Engine::resolvePitch(Playhead& p, const Cell& c)
         case PitchMode::Hold:
             return -1;
         case PitchMode::Static:
+            // A note outside the scale is kept as degree (the scale note below)
+            // plus an offset, so a step of 0 repeats it exactly.
+            ps.offset = 0;
             ps.degree = degreeForNote(ps, c.staticNote);
+            ps.offset = c.staticNote - noteFromDegree(ps);
             return c.staticNote;
         case PitchMode::Relative:
         default: {
-            ps.degree += c.step;
+            // From a note between scale notes, +1 goes to the scale note above
+            // and -1 to the one below; 0 keeps the note as it is.
+            if (ps.offset && c.step != 0) {
+                ps.degree += c.step < 0 ? c.step + 1 : c.step;
+                ps.offset = 0;
+            } else {
+                ps.degree += c.step;
+            }
             // Keep within MIDI range by folding octaves (also stops endless drift).
             const int len = kScales[ps.scale].len;
             int note = noteFromDegree(ps);

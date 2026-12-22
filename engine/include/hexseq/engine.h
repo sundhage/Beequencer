@@ -12,7 +12,7 @@
 
 namespace hexseq {
 
-constexpr int kEngineVersion = 18;    // bump on behaviour changes (shown in the UI)
+constexpr int kEngineVersion = 19;    // bump on behaviour changes (shown in the UI)
 constexpr int kPPQ           = 960;   // ticks per quarter note
 constexpr int kDrumChannel   = 9;     // MIDI channel 10: playheads on it play drum cells
 constexpr int kNumDrums      = 7;     // drums a cell can hit (bits of Cell::drumMask)
@@ -76,9 +76,10 @@ struct PitchState {
     int32_t root;    // MIDI note of degree 0
     int32_t scale;   // index into kScales
     int32_t degree;  // absolute scale degree relative to root
+    int32_t offset;  // semitones above that degree's note (a static note outside the scale), else 0
 };
 
-int  noteFromDegree(const PitchState& ps);
+int  noteFromDegree(const PitchState& ps);   // includes offset
 // Highest degree whose note is <= midiNote (snaps notes outside the scale down).
 int  degreeForNote(const PitchState& ps, int midiNote);
 enum class ParamType : uint8_t { CC = 0, PitchBend = 1 };

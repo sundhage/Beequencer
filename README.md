@@ -20,7 +20,8 @@ otherwise the pattern loops.
   steps add up to 0 repeat exactly; others climb or fall. Notes fold back by
   octaves at the edges of the MIDI range.
 - A **static note** cell plays an exact note. Later relative steps continue from
-  it, snapped down into the scale if it isn't in it.
+  it. If it isn't in the scale, a step of 0 repeats it, +1 goes to the scale
+  note above and −1 to the scale note below.
 - A **rest** plays nothing and doesn't move the position.
 - A **hold** (`⌒` on the grid, key `H`) plays no new note and sends no note-off:
   the previous note keeps sounding through it, whatever that note's gate.
