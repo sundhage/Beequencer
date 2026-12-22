@@ -1,7 +1,7 @@
 {
   "format": "hexseq",
   "version": 3,
-  "bpm": 130,
+  "bpm": 180,
   "seed": 1236,
   "randomizeSeed": false,
   "maxPlayheads": 8,
@@ -18,7 +18,7 @@
       "root": 69,
       "scale": "wholetone",
       "setScale": false,
-      "life": 30,
+      "life": 0,
       "setLife": false,
       "channel": 1,
       "vel": 6,
@@ -67,7 +67,7 @@
       "root": 57,
       "scale": "wholetone",
       "setScale": false,
-      "life": 30,
+      "life": 0,
       "setLife": false,
       "channel": 1,
       "vel": 6,
@@ -509,7 +509,7 @@
         1,
         1,
         1,
-        6,
+        8,
         1
       ],
       "start": false,
@@ -570,7 +570,7 @@
         1,
         1,
         1,
-        6
+        8
       ],
       "start": false,
       "params": [
@@ -659,7 +659,7 @@
         false,
         true,
         false,
-        false
+        true
       ],
       "weights": [
         1,
@@ -674,7 +674,7 @@
         1,
         1,
         1,
-        1,
+        8,
         1,
         1
       ],
@@ -821,7 +821,7 @@
         false,
         false,
         false,
-        false,
+        true,
         false
       ],
       "weights": [
@@ -834,7 +834,7 @@
       ],
       "order": [],
       "repeats": [
-        1,
+        8,
         1,
         1,
         1,
@@ -1105,6 +1105,104 @@
       "start": false,
       "params": [],
       "drums": []
+    },
+    {
+      "q": -8,
+      "r": 0,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": false,
+      "hold": true,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 1,
+      "vel": 1,
+      "gate": 15,
+      "dur": 3840,
+      "velRel": true,
+      "velStep": 3,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": []
+    },
+    {
+      "q": -12,
+      "r": 0,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": false,
+      "hold": true,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 1,
+      "vel": 1,
+      "gate": 15,
+      "dur": 3840,
+      "velRel": true,
+      "velStep": 3,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": []
     }
   ],
   "synths": {
@@ -1313,9 +1411,9 @@
     }
   },
   "view": {
-    "cx": -727.4613391789285,
-    "cy": -189,
-    "zoom": 0.7489177489177489,
+    "cx": -610.2490212803491,
+    "cy": -175.5685834021666,
+    "zoom": 1.2807882848169707,
     "hex": 42
   }
 }
