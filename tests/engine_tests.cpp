@@ -425,6 +425,40 @@ static void testOutOfScaleStaticThenRelative()
     for (size_t i = 0; i < n.size() && i < 7; ++i) CHECK(n[i] == expect[i]);
 }
 
+static void testDurationsInMs()
+{
+    std::printf("durations in ms follow the tempo; relative ms build on the previous step\n");
+    Engine& e = g_engine; e.init();
+    e.setTempo(120.f);                                       // 1 ms = 1.92 ticks
+    e.setCell(0, 0, makeCell(60, 480, ExitMode::Cycle, dirBit(E), true));  // 1/8 = 250 ms
+    Cell a = makeCell(62, 480, ExitMode::Cycle, dirBit(E));
+    a.durMode = DurMode::Relative; a.durMs = 250;           // 250 + 250 = 500 ms
+    e.setCell(1, 0, a);
+    Cell b = a; b.durMs = -400;                              // 500 - 400 = 100 ms
+    e.setCell(2, 0, b);
+    Cell c = makeCell(65, 480, ExitMode::Cycle, dirBit(E));
+    c.durMode = DurMode::Time; c.durMs = 1000;               // 1 s whatever came before
+    e.setCell(3, 0, c);
+    Cell d = a; d.durMs = -5000;                             // clamps at the 5 ms minimum
+    e.setCell(4, 0, d);
+    e.setCell(5, 0, makeCell(69, 480, ExitMode::Cycle, 0));
+    e.start(1);
+    std::vector<int32_t> t;
+    for (auto& ev : renderAll(e, 10000)) if (isNoteOn(ev)) t.push_back(ev.tick);
+    const int32_t expect[6] = { 0, 480, 480 + 960, 480 + 960 + 192, 480 + 960 + 192 + 1920, 480 + 960 + 192 + 1920 + 10 };
+    CHECK(t.size() == 6);
+    for (size_t i = 0; i < t.size() && i < 6; ++i) CHECK(t[i] == expect[i]);
+    // the same pattern at 60 bpm: note values keep their ticks, ms cells take half as many
+    e.setTempo(60.f);
+    e.start(1);
+    t.clear();
+    for (auto& ev : renderAll(e, 10000)) if (isNoteOn(ev)) t.push_back(ev.tick);
+    // 1/8 at 60 bpm = 500 ms -> +250 = 750 ms = 720 ticks; -400 -> 350 ms = 336; 1 s = 960
+    const int32_t expect60[5] = { 0, 480, 480 + 720, 480 + 720 + 336, 480 + 720 + 336 + 960 };
+    CHECK(t.size() == 6);
+    for (size_t i = 0; i < t.size() && i < 5; ++i) CHECK(t[i] == expect60[i]);
+}
+
 static void testKeyChange()
 {
     std::printf("explicit key change sets new root + scale from the current pitch\n");
@@ -1181,6 +1215,7 @@ int main()
     testPentatonicOctave();
     testStaticNoteAndRest();
     testOutOfScaleStaticThenRelative();
+    testDurationsInMs();
     testKeyChange();
     testForkInheritsPitch();
     testEnterEventCarriesNote();

@@ -12,7 +12,7 @@
 
 namespace hexseq {
 
-constexpr int kEngineVersion = 19;    // bump on behaviour changes (shown in the UI)
+constexpr int kEngineVersion = 20;    // bump on behaviour changes (shown in the UI)
 constexpr int kPPQ           = 960;   // ticks per quarter note
 constexpr int kDrumChannel   = 9;     // MIDI channel 10: playheads on it play drum cells
 constexpr int kNumDrums      = 7;     // drums a cell can hit (bits of Cell::drumMask)
@@ -92,6 +92,10 @@ struct Param {
     bool      relative; // value is added to the channel's current value (clamped)
 };
 
+// How a cell's duration is given.
+enum class DurMode : uint8_t { Note = 0, Time = 1, Relative = 2 };
+constexpr int kMinDurMs = 5, kMaxDurMs = 60000;
+
 struct Cell {
     bool     exists;
     bool     isStart;    // start cells also define root + scale (applied only when starting)
@@ -115,7 +119,11 @@ struct Cell {
                          // such playheads ignore the cell's pitch, other playheads ignore this
     int8_t   velStep;
     uint8_t  gatePct;    // 1..100, note length as % of duration
-    int32_t  durTicks;   // how long the playhead stays in this cell
+    int32_t  durTicks;   // how long the playhead stays in this cell (DurMode::Note)
+    // Duration in milliseconds instead (converted to ticks at the current tempo):
+    //  Time: durMs is the length; Relative: the playhead's previous step length + durMs.
+    DurMode  durMode;
+    int32_t  durMs;
     ExitMode exitMode;
     uint8_t  exitMask;   // bit d set = exit in direction d
     uint8_t  weights[6]; // random mode weights per direction
@@ -194,6 +202,8 @@ public:
     // ramps start from it). Lets the host match the synth's current settings.
     void setCCInit(int channel, int cc, int value);
     void setChannel(int ch);       // fallback MIDI channel 0..15 (start cells set their own)
+    // Tempo for durations given in milliseconds (ticks stay tempo-relative).
+    void setTempo(float bpm);
 
     // ---- Transport -------------------------------------------------------
     // Resets playheads to the start cells at tick 0. Deterministic per seed.
@@ -224,6 +234,7 @@ private:
         int32_t channel;   // MIDI channel 0..15 (from the start cell; forks inherit it)
         int32_t heldNote;  // note kept sounding into a hold cell (-1 = none); its note-off is pending
         int32_t velocity;  // last velocity (relative velocities build on it; forks inherit it)
+        float   durMs;     // last step length in ms (relative durations build on it; forks inherit it)
         int32_t id;
         int32_t q, r;      // cell to enter at nextTick
         int32_t nextTick;
@@ -232,7 +243,8 @@ private:
     void     advance(Playhead& p);
     int      spawn(int q, int r, int32_t tick, const Playhead* parent); // returns slot or -1
     int      resolvePitch(Playhead& p, const Cell& c); // updates p.pitch, returns note or -1
-    void     scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, bool nextIsHold);
+    void     scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, int32_t dur, bool nextIsHold);
+    int32_t  resolveDuration(Playhead& p, const Cell& c); // ticks; updates p.durMs
     void     releaseHeld(Playhead& p, int32_t tick);   // note-off for a held note, if any
     void     enqueue(int32_t tick, int prio, int32_t kind, int32_t a, int32_t b, int32_t c,
                      int32_t d = 0, int32_t lineage = 0, int32_t e = 0, int32_t f = 0);
@@ -271,6 +283,7 @@ private:
     int32_t  nextPlayheadId_;
     int      maxPlayheads_;
     bool     merge_;
+    float    tempo_;
     int      channel_;
 
     int      ccValue_[16][128];  // last value per channel, for ramps and relative changes

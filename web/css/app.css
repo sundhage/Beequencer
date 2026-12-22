@@ -570,3 +570,4 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 @keyframes ghostpulse { 50% { fill-opacity: 0.02; stroke-opacity: 0.35; } }
 body.playmode #learn { display: none !important; }
 .bar #output { max-width: 122px; }
+#fDurMs, #fDurRel { width: 78px; }

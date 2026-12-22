@@ -71,6 +71,7 @@ void Engine::init()
     maxPlayheads_ = 8;
     merge_ = true;
     channel_ = 0;
+    tempo_ = 120.f;
     for (int ch = 0; ch < 16; ++ch) {
         for (int i = 0; i < 128; ++i) { ccValue_[ch][i] = 0; ccInit_[ch][i] = 0; }
         pitchBend_[ch] = 0;
@@ -195,6 +196,21 @@ const Cell* Engine::cellAt(int q, int r) const
 void Engine::setMaxPlayheads(int n) { maxPlayheads_ = clampi(n, 1, kMaxPlayheads); }
 void Engine::setMerge(bool merge)   { merge_ = merge; }
 void Engine::setChannel(int ch)     { channel_ = clampi(ch, 0, 15); }
+void Engine::setTempo(float bpm)    { tempo_ = bpm < 10.f ? 10.f : (bpm > 999.f ? 999.f : bpm); }
+
+int32_t Engine::resolveDuration(Playhead& p, const Cell& c)
+{
+    const float ticksPerMs = tempo_ * (float) kPPQ / 60000.f;
+    if (c.durMode == DurMode::Note) {
+        p.durMs = (float) c.durTicks / ticksPerMs;
+        return c.durTicks;
+    }
+    float ms = c.durMode == DurMode::Time ? (float) c.durMs : p.durMs + (float) c.durMs;
+    ms = ms < (float) kMinDurMs ? (float) kMinDurMs : (ms > (float) kMaxDurMs ? (float) kMaxDurMs : ms);
+    p.durMs = ms;
+    const int32_t ticks = (int32_t) (ms * ticksPerMs + 0.5f);
+    return ticks < 1 ? 1 : ticks;
+}
 
 int Engine::activePlayheads() const
 {
@@ -275,6 +291,7 @@ int Engine::spawn(int q, int r, int32_t tick, const Playhead* parent)
             p.channel = parent ? parent->channel : channel_;
             p.heldNote = -1; // a forked copy never owns its parent's sounding note
             p.velocity = parent ? parent->velocity : kDefaultVelocity;
+            p.durMs = parent ? parent->durMs : 480.f * 60000.f / (tempo_ * (float) kPPQ); // an eighth
             if (!parent) {
                 const Cell* c = cellAt(q, r);
                 p.lifetime = (c && c->isStart) ? c->lifetime : 0;
@@ -466,9 +483,9 @@ void Engine::setCCInit(int channel, int cc, int value)
     ccInit_[channel][cc] = (uint8_t) clampi(value, 0, 127);
 }
 
-void Engine::scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, bool nextIsHold)
+void Engine::scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, int32_t dur, bool nextIsHold)
 {
-    int32_t gate = (int32_t) ((int64_t) c.durTicks * c.gatePct / 100);
+    int32_t gate = (int32_t) ((int64_t) dur * c.gatePct / 100);
     if (gate < 1) gate = 1;
     if (p.channel == kDrumChannel) { // drum cell: hit its drums, no pitch, no holds
         releaseHeld(p, t);
@@ -554,7 +571,7 @@ void Engine::advance(Playhead& p)
     const int remaining = p.lifetime > 0 ? p.lifetime - p.steps : -1;
     enqueue(t, kPrioEnter, kEventEnter, p.id, p.q, p.r, note, p.lineage, remaining, p.channel);
 
-    const int32_t dur = c->durTicks;
+    const int32_t dur = resolveDuration(p, *c);
     for (int i = 0; i < c->numParams; ++i) emitParam(c->params[i], t, dur, p.lineage, p.channel);
 
     int dirs[6];
@@ -562,7 +579,7 @@ void Engine::advance(Playhead& p)
     p.nextTick = t + dur;
 
     if (n == 0) {
-        scheduleNotes(p, *c, note, t, false);
+        scheduleNotes(p, *c, note, t, dur, false);
         p.ending = true;
         return;
     }
@@ -621,7 +638,7 @@ void Engine::advance(Playhead& p)
     p.r += kDirR[chosen];
 
     const Cell* next = cellAt(p.q, p.r);
-    scheduleNotes(p, *c, note, t, p.channel != kDrumChannel && next && next->pitchMode == PitchMode::Hold);
+    scheduleNotes(p, *c, note, t, dur, p.channel != kDrumChannel && next && next->pitchMode == PitchMode::Hold);
 }
 
 bool Engine::drumsAudible() const

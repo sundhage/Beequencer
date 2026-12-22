@@ -153,8 +153,14 @@
           <div class="row" id="gateRow">
             <label class="grow">Gate <input id="fGate" type="range" min="1" max="100"><output id="oGate"></output></label>
           </div>
-          <div class="row">
-            <label>Duration <select id="fDur"></select></label>
+          <div class="row" id="durRow">
+            <label>Duration <select id="fDurMode" title="Note values follow the tempo; ms don't">
+              <option value="note">note</option><option value="time">ms</option><option value="rel">± ms</option>
+            </select></label>
+            <select id="fDur"></select>
+            <input id="fDurMs" type="number" min="5" max="60000" step="5" title="Milliseconds (not tied to the tempo)">
+            <input id="fDurRel" type="number" min="-10000" max="10000" step="5" title="Milliseconds added to the previous step's length">
+            <span id="durHint" class="hint"></span>
           </div>
         </fieldset>
 

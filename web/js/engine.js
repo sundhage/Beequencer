@@ -51,6 +51,9 @@ export class Engine {
       ex.hs_set_cell(c.q, c.r, pitchMode, pitchMode === 1 ? c.note : c.step,
         c.vel, c.gate, c.dur, MODE_INDEX[c.mode] ?? 1, mask, c.start ? 1 : 0);
       ex.hs_set_vel_step(c.q, c.r, c.velRel ? 1 : 0, c.velStep | 0);
+      // duration: note value (ticks above), a time in ms, or ± ms from the previous step
+      if (ex.hs_set_duration) ex.hs_set_duration(c.q, c.r, c.durMode === 'time' ? 1 : c.durMode === 'rel' ? 2 : 0,
+        c.durMode === 'time' ? (c.durMs | 0) : c.durMode === 'rel' ? (c.durRel | 0) : 0);
       ex.hs_set_drums(c.q, c.r, (c.drums || []).reduce((m, id) => m | (DRUM_BITS[id] ?? 0), 0));
       ex.hs_set_scale(c.q, c.r, c.setScale ? 1 : 0, c.root, scaleIndex(c.scale));
       // start cells: lifetime of what starts there; other cells may set a new one for passing playheads
@@ -67,6 +70,7 @@ export class Engine {
         ex.hs_add_param(c.q, c.r, p.type === 'pb' ? 1 : 0, p.cc, p.value, p.ramp ? 1 : 0, p.rel ? 1 : 0);
       }
     }
+    if (ex.hs_set_tempo && settings.bpm) ex.hs_set_tempo(settings.bpm);
     ex.hs_set_max_playheads(settings.maxPlayheads);
     ex.hs_set_merge(settings.merge ? 1 : 0);
     ex.hs_set_channel(0); // fallback; start cells set their own channel
@@ -94,6 +98,7 @@ export class Engine {
     this._ccInit = list;
     for (const [ch, cc, v] of list) this.ex.hs_set_cc_init(ch, cc, v);
   }
+  setTempo(bpm) { this.ex.hs_set_tempo?.(bpm); }
   render(toTick) { return this._read(this.ex.hs_render(toTick)); }
   stop(atTick) { return this._read(this.ex.hs_stop(atTick)); }
   activePlayheads() { return this.ex.hs_active_playheads(); }

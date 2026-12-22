@@ -67,6 +67,11 @@ function nominalNote(c) {
   return null;
 }
 const durLabel = t => (DURATIONS.find(d => d[1] === t) || [t + 't'])[0];
+const msLabel = ms => (Math.abs(ms) >= 1000 ? `${+(ms / 1000).toFixed(2)}s` : `${ms}ms`);
+// what a cell shows as its length: a note value, a time, or a change in ms
+const cellDurLabel = c => c.durMode === 'time' ? msLabel(c.durMs | 0)
+  : c.durMode === 'rel' ? ((c.durRel | 0) > 0 ? '+' : (c.durRel | 0) < 0 ? '−' : '±') + msLabel(Math.abs(c.durRel | 0))
+  : durLabel(c.dur);
 const key = (q, r) => `${q},${r}`;
 const $ = id => document.getElementById(id);
 
@@ -119,6 +124,8 @@ function newCell(q, r, tmpl) {
     setLife: false,               // non-start cell: give the passing playhead a new lifetime
     channel: tmpl?.channel ?? 1,  // start cell: MIDI channel / synth 1-3
     vel: tmpl?.vel ?? 100, gate: tmpl?.gate ?? 80, dur: tmpl?.dur ?? 480,
+    durMode: tmpl?.durMode ?? 'note', // 'note' (dur, ticks: follows the tempo), 'time' (durMs), 'rel' (durRel: ± ms)
+    durMs: tmpl?.durMs ?? 250, durRel: tmpl?.durRel ?? 0,
     velRel: tmpl?.velRel ?? false, // velocity = previous note's velocity + velStep
     velStep: tmpl?.velStep ?? 0,
     mode: tmpl?.mode ?? 'cycle',
@@ -792,7 +799,7 @@ function renderGrid() {
     const main = el('text', { x, y: y + 1, class: (drum ? `note drums${c.drums?.length ? '' : ' rest'}` : `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}`) }, gLabels);
     main.textContent = drum ? drumLabel(c) : pitchLabel(c);
     const sub = el('text', { x, y: y + 15, class: 'dur' }, gLabels);
-    sub.textContent = durLabel(c.dur) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
+    sub.textContent = cellDurLabel(c) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
     const top = el('text', { x, y: y - 15, class: (c.start || c.setScale ? 'mode key' : 'mode') }, gLabels);
     const drumStart = c.start && c.channel === DRUM_CH;
     top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${NOTE_NAMES[c.root % 12]}${Math.floor(c.root / 12) - 1}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : '';
@@ -1245,6 +1252,14 @@ function renderPanel() {
   $('fGate').value = c.gate; $('oGate').textContent = c.gate + '%';
   if (![...fDur.options].some(o => +o.value === c.dur)) fDur.add(new Option(`${c.dur} ticks`, c.dur));
   fDur.value = String(c.dur);
+  const dm = c.durMode || 'note';
+  $('fDurMode').value = dm;
+  fDur.hidden = dm !== 'note';
+  $('fDurMs').hidden = dm !== 'time';
+  $('fDurRel').hidden = dm !== 'rel';
+  $('fDurMs').value = c.durMs ?? 250;
+  $('fDurRel').value = c.durRel ?? 0;
+  $('durHint').textContent = dm === 'time' ? 'ms, whatever the tempo' : dm === 'rel' ? 'ms added to the previous step (− shortens)' : '';
   for (const radio of document.querySelectorAll('input[name=mode]')) radio.checked = radio.value === c.mode;
 
   exitButtons.forEach((b, d) => {
@@ -1575,6 +1590,9 @@ function bindPanel() {
   $('fGate').addEventListener('input', withCell(c => { c.gate = +$('fGate').value; $('oGate').textContent = c.gate + '%'; }));
   $('fGate').addEventListener('change', () => commit({ redrawPanel: false }));
   fDur.addEventListener('change', withCell(c => { c.dur = +fDur.value; commit(); }));
+  $('fDurMode').addEventListener('change', withCell(c => { c.durMode = $('fDurMode').value; commit(); }));
+  $('fDurMs').addEventListener('change', withCell(c => { c.durMs = clampInt($('fDurMs').value, 5, 60000, c.durMs ?? 250); commit(); }));
+  $('fDurRel').addEventListener('change', withCell(c => { c.durRel = clampInt($('fDurRel').value, -10000, 10000, c.durRel ?? 0); commit(); }));
   for (const radio of document.querySelectorAll('input[name=mode]'))
     radio.addEventListener('change', withCell(c => { c.mode = radio.value; commit(); }));
   $('fDelete').addEventListener('click', deleteSelection);
@@ -2098,6 +2116,7 @@ function setTempo(bpm) {
   state.bpm = bpm;
   $('bpm').value = bpm;
   rack?.setTempo(bpm);
+  engine?.setTempo(bpm);
   saveLocal();
 }
 

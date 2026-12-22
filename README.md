@@ -8,6 +8,12 @@ or pitch bend, set or ramped) and exits to any of its six neighbours. Playheads
 start on start cells and walk the exits. A cell with no exits ends its playhead,
 otherwise the pattern loops.
 
+**Duration** is a note value by default (1/16, 1/8…: it follows the tempo).
+Switch it to **ms** for a fixed time that ignores the tempo, or to **± ms** to
+lengthen or shorten the previous step by that much (each playhead remembers its
+last step length; forks inherit it; 5 ms to 60 s). The cell shows `250ms` or
+`+40ms`.
+
 ## Pitch
 
 - A **start cell** defines the **root note and scale** (for example A3 minor

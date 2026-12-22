@@ -129,6 +129,18 @@ HS_EXPORT(hs_set_vel_step) void hs_set_vel_step(int q, int r, int relative, int 
     }
 }
 
+// Duration in milliseconds: mode 0 = note value (the ticks given to
+// hs_set_cell), 1 = ms, 2 = previous step's length + ms. Call after hs_set_cell.
+HS_EXPORT(hs_set_duration) void hs_set_duration(int q, int r, int mode, int ms)
+{
+    if (Cell* c = g_engine.cellAt(q, r)) {
+        c->durMode = mode == 1 ? DurMode::Time : mode == 2 ? DurMode::Relative : DurMode::Note;
+        c->durMs = ms < -kMaxDurMs ? -kMaxDurMs : (ms > kMaxDurMs ? kMaxDurMs : ms);
+    }
+}
+
+HS_EXPORT(hs_set_tempo) void hs_set_tempo(float bpm) { g_engine.setTempo(bpm); }
+
 // Drums a playhead on channel 10 hits in this cell (bits: kick, snare, clap,
 // closed hat, open hat, perc, crash). Call after hs_set_cell.
 HS_EXPORT(hs_set_drums) void hs_set_drums(int q, int r, int mask)
