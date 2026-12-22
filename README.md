@@ -90,9 +90,10 @@ saved sounds once the last notes have faded (the longest release or drum tail).
 A Play before that resets them right away, so every Play starts from the saved
 sounds.
 
-## Learn
+## Help: lessons and demos
 
-**🎓 Learn** in the header opens short guided lessons. Each starts from a small
+**❓ Help** in the header opens a popup with the lessons and the demos side by
+side. The lessons are short and guided. Each starts from a small
 pattern (with the standard sounds) and a card beside the grid says what to try:
 the button or field to use is highlighted, hexes to draw on pulse, and the card
 moves on by itself when the pattern shows the step is done. **Show me** does a step
@@ -112,7 +113,7 @@ optional highlight, a check on the pattern and a "Show me" action.
 
 ## Demos
 
-**Demo…** opens a popup with every pattern in `web/demos/`. To add one, save it
+The Demos list in **❓ Help** shows every pattern in `web/demos/`. To add one, save it
 with 💾 Save and put the file in that folder; after the next push it's on the site
 (GitHub Pages may take a few minutes to show the new list), and `node serve.mjs`
 lists it right away. On a first visit, with nothing saved in the browser yet, the
@@ -180,6 +181,10 @@ New exits are added at the end; the default (direction order, ×1) is the old
 behaviour. The count belongs to the cell and is shared by every playhead that
 passes it; it restarts on Play.
 
+**⚙ Settings** in the header holds Output, Seed (with 🎲 for a new seed on every
+Play), Playheads and merge. Next to BPM, a level meter shows the internal synth's
+output, left and right, with a peak marker (red at 0 dB).
+
 Every playhead is monophonic. **Playheads** (per start cell) caps forking per start
 cell: each start cell's family of playheads (forks included) may have that many
 at once, so a fork-heavy sequence can't starve another one (the engine has a
@@ -226,6 +231,8 @@ the built-in synth still does.
 
 ### Output options
 
+Picked under **⚙ Settings → Output**.
+
 - **Internal synth** (default): the built-in synths and drum kit, set up in the
   Synth 1–3, Drums and FX tabs.
 - **MIDI: …**: any Web MIDI output, such as a hardware synth or a DAW through a
@@ -238,6 +245,8 @@ the built-in synth still does.
 The bottom pane has the tabs **Synth 1 · Synth 2 · Synth 3 · Drums · FX**, each
 synth and the drums in the colour of their cells. The right panel is only for the selected cell (**▸** at its top
 shrinks it to a thin strip, **◂** brings it back; remembered).
+Top to bottom: **Playhead** (start cell, channel, key, lifetime), **Pitch** (or
+**Drums**), **Exits**, **Parameter changes**.
 
 - **Synth 1–3**: one tab per synth (MIDI channels 1–3), each with its activity
   light and preset name. The cards sit side by side (scroll sideways): the sound
@@ -315,9 +324,9 @@ brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
   colour.
 - Limits: coordinates up to ±30000 and at most 4096 cells.
 
-- Click an empty hex to create a cell. If a cell is selected and the new one is
-  next to it, an exit from the selected cell is added automatically, so you can
-  draw chains.
+- Click an empty hex to create a cell. A cell with no neighbours becomes a start
+  cell. If something is selected, clicking empty space only deselects; to grow a
+  chain, drag from a cell to an empty neighbour (see Drawing exits).
 - **Shift+click** a neighbour to toggle an exit from the selected cell.
 - **Selecting several cells:** drag on empty space to draw a selection box
   (hold Ctrl or Shift to add to the selection). Ctrl+click adds or removes a

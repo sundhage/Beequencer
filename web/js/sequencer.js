@@ -398,15 +398,16 @@ function onHexClick(q, r, { shift = false, ctrl = false } = {}) {
 
   if (existing) {
     selectOnly(k);
+  } else if (state.selection.size) {
+    // With something selected, clicking empty space just deselects
+    // (drag from a cell to an empty neighbour to grow a chain).
+    clearSelection();
   } else {
     if (state.cells.size >= MAX_CELLS) { setStatus(`The grid is full (${MAX_CELLS} cells).`); return; }
-    const cell = newCell(q, r, sel);
+    const cell = newCell(q, r);
     cell.exits = [false, false, false, false, false, false];
-    if (state.cells.size === 0) cell.start = true;
-    if (sel && state.selection.size === 1) {
-      const d = H.dirBetween(sel.q, sel.r, q, r);
-      if (d >= 0) sel.exits[d] = true;
-    }
+    // On its own (no cell next to it), a new cell starts a new line.
+    cell.start = [0, 1, 2, 3, 4, 5].every(d => !state.cells.has(key(...H.neighbor(q, r, d))));
     state.cells.set(k, cell);
     selectOnly(k);
     preview(cell);
@@ -1201,7 +1202,6 @@ function renderPanel() {
     ? 'Conflict: this cell is reached from a drum start cell and a synth start cell. Drum playheads hit its drums, synth playheads play its notes. Keep the two apart.'
     : world === 'none' ? 'No start cell reaches this cell yet. Connect it to a synth start cell (1–3) or a drum start cell (10).' : '';
   $('pitchLegend').textContent = drum ? 'Drums' : 'Pitch';
-  $('keyLegend').textContent = drum ? (c.start ? 'Channel & lifetime' : 'Lifetime') : 'Key';
   $('pitchOnly').hidden = drum;
   $('drumPick').hidden = !drum;
   $('gateRow').hidden = drum;
@@ -1613,7 +1613,6 @@ function bindPanel() {
     catch (err) { setStatus(`Could not load: ${err.message}`); }
     $('loadFile').value = '';
   });
-  $('demo').addEventListener('click', openDemoDialog);
   $('clear').addEventListener('click', () => {
     if (transport.playing) stop();
     state.cells.clear();
@@ -1790,6 +1789,7 @@ function ensureAudio() {
     if (bottomTab.startsWith('synth')) synthUI.select(+bottomTab.slice(5));
     syncSynthTabLabels();
     $('synthStart').hidden = true;
+    setupMeter();
   }
   // iPhone: play even when the ring/silent switch is on silent
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
@@ -1843,7 +1843,11 @@ function allNotesOff(at = nowSec()) {
 const DRUM_NOTE_OF = { kick: 36, snare: 38, clap: 39, chh: 42, ohh: 46, perc: 37, crash: 49 };
 function previewChannel(c) {
   if (c.start) return (c.channel || 1) - 1;
-  const s = [...state.cells.values()].find(x => x.start);
+  computeReach();
+  // a synth channel that actually reaches this cell (never the drum channel)
+  const chs = [...(reach.get(key(c.q, c.r)) || [])].filter(ch => ch !== DRUM_CH).sort((a, b) => a - b);
+  if (chs.length) return chs[0] - 1;
+  const s = [...state.cells.values()].find(x => x.start && (x.channel || 1) !== DRUM_CH);
   return ((s?.channel) || 1) - 1;
 }
 
@@ -1875,6 +1879,65 @@ function preview(c) {
   const vel = c.velRel ? Math.min(127, Math.max(1, 100 + (c.velStep | 0))) : c.vel;
   sendMidi([0x90 | ch, note, vel], nowSec());
   preview_ = { ch, note, timer: setTimeout(endPreview, 220) };
+}
+
+// ---------------------------------------------------------------------------
+// Output level meter (internal synth): left/right RMS bars with a peak hold,
+// read from the rack's master output.
+
+let meter = null;
+function setupMeter() {
+  const split = audioCtx.createChannelSplitter(2);
+  rack.masterGain.connect(split);
+  const an = [0, 1].map(i => {
+    const a = audioCtx.createAnalyser();
+    a.fftSize = 1024;
+    split.connect(a, i);
+    return a;
+  });
+  meter = { an, buf: new Float32Array(1024), level: [0, 0], peak: [0, 0], peakT: [0, 0] };
+}
+const DB_FLOOR = -54;
+const dbPos = v => Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-9) - DB_FLOOR) / -DB_FLOOR));
+function drawMeter() {
+  const cv = $('vu');
+  if (!cv || cv.offsetParent === null) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const pad = 4, bh = (H - pad * 2 - 3) / 2, bw = W - pad * 2;
+  const now = performance.now();
+  const live = meter && state.output === 'internal' && audioCtx?.state === 'running';
+  for (let i = 0; i < 2; i++) {
+    let rms = 0, pk = 0;
+    if (live) {
+      meter.an[i].getFloatTimeDomainData(meter.buf);
+      let sum = 0;
+      for (const v of meter.buf) { sum += v * v; const a = Math.abs(v); if (a > pk) pk = a; }
+      rms = Math.sqrt(sum / meter.buf.length);
+    }
+    const m = meter || { level: [0, 0], peak: [0, 0], peakT: [0, 0] };
+    const target = dbPos(rms * 1.41);
+    m.level[i] = target > m.level[i] ? target : Math.max(target, m.level[i] - 0.025); // fast up, slow fall
+    const p = dbPos(pk);
+    if (p >= m.peak[i] || now - m.peakT[i] > 900) { m.peak[i] = Math.max(p, m.peak[i] - (now - m.peakT[i] > 900 ? 0.02 : 0)); if (p >= m.peak[i]) m.peakT[i] = now; }
+    const y = pad + i * (bh + 3);
+    g.fillStyle = '#2a2317';
+    g.fillRect(pad, y, bw, bh);
+    const grad = g.createLinearGradient(pad, 0, pad + bw, 0);
+    grad.addColorStop(0, '#3ddc84'); grad.addColorStop(0.7, '#c8e04a'); grad.addColorStop(0.86, '#ffd000'); grad.addColorStop(1, '#ff3b30');
+    g.fillStyle = grad;
+    // segmented bar
+    const segW = 3, gap = 1, lit = m.level[i] * bw;
+    for (let x = 0; x < lit; x += segW + gap) g.fillRect(pad + x, y, Math.min(segW, lit - x), bh);
+    if (m.peak[i] > 0.02) {
+      const px = pad + m.peak[i] * bw;
+      g.fillStyle = m.peak[i] > 0.97 ? '#ff3b30' : '#fff3c4';
+      g.fillRect(Math.min(px, pad + bw - 2), y, 2, bh);
+    }
+  }
 }
 
 async function initMidi() {
@@ -2098,6 +2161,7 @@ function updateDrumActivity(now) {
 
 function frame() {
   const now = nowSec();
+  drawMeter();
   while (visQueue.length && visQueue[0].t <= now) {
     const v = visQueue.shift();
     if (v.type === 'drum') { drumHit(v.note, now); continue; }
@@ -2119,7 +2183,7 @@ function setStatus(text) { $('status').textContent = text; }
 // Demos: the built-in groove plus the patterns in web/demos/ (listed in
 // demos/index.json, which the GitHub workflow and serve.mjs build from the folder)
 
-async function openDemoDialog() {
+async function fillDemoList() {
   const list = $('demoList');
   list.replaceChildren();
   const addItem = (title, description, open) => {
@@ -2135,7 +2199,7 @@ async function openDemoDialog() {
     }
     b.addEventListener('click', async () => {
       b.disabled = true;
-      try { await open(); $('demoDialog').close(); }
+      try { await open(); $('helpDialog').close(); }
       catch (err) { setStatus(`Couldn't open "${title}": ${err.message}`); b.disabled = false; }
     });
     list.appendChild(b);
@@ -2144,7 +2208,6 @@ async function openDemoDialog() {
   wait.className = 'hint small';
   wait.textContent = 'Loading the list…';
   list.appendChild(wait);
-  $('demoDialog').showModal();
   const demos = await fetchDemoList();
   wait.textContent = demos.length ? '' : 'No demos yet. Put patterns saved with 💾 Save in the web/demos/ folder.';
   wait.hidden = demos.length > 0;
@@ -2314,10 +2377,12 @@ function setupLearn() {
     backup() { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(serialize())); } catch { /* ignore */ } },
     offerRestore() { showToast('Left the lesson.', 'Restore my previous pattern', restoreBackup); },
   });
-  $('learn').addEventListener('click', openLearnDialog);
+  $('learn').addEventListener('click', openHelpDialog);
+  $('settings').addEventListener('click', () => $('settingsDialog').showModal());
 }
 
-function openLearnDialog() {
+// Help: the lessons and the demos in one popup
+function openHelpDialog() {
   const list = $('learnList');
   list.replaceChildren();
   tutor.lessons().forEach((l, i) => {
@@ -2328,10 +2393,11 @@ function openLearnDialog() {
     const d = document.createElement('span');
     d.textContent = l.blurb;
     b.append(t, d);
-    b.addEventListener('click', () => { $('learnDialog').close(); tutor.start(l.id); });
+    b.addEventListener('click', () => { $('helpDialog').close(); tutor.start(l.id); });
     list.appendChild(b);
   });
-  $('learnDialog').showModal();
+  $('helpDialog').showModal();
+  fillDemoList();
 }
 
 function bindShare() {

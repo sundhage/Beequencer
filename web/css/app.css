@@ -421,7 +421,14 @@ body.playmode .playnote a { color: var(--honey); }
 .btngroup button:last-child { border-radius: 0 999px 999px 0; padding-right: 12px; }
 body.playmode .btngroup { display: none !important; }
 .bar input[type=number] { width: 54px; }
-.bar #seed { width: 66px; }
+.settingsdialog { width: min(520px, 94vw); }
+.setrows { display: grid; grid-template-columns: 90px 1fr; gap: 14px 12px; margin-top: 14px; align-items: start; }
+.setrows > label { color: var(--text); font-weight: 600; padding-top: 6px; }
+.setrows > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.setrows > div .hint { flex-basis: 100%; margin: 0; }
+.setrows input[type=number] { width: 72px; }
+.setrows select { min-width: 200px; }
+.vu { width: 200px; height: 26px; border-radius: 6px; background: #1a150e; border: 1px solid var(--line); }
 
 /* right panel minimized: a narrow strip with the expand button */
 .tabs { align-items: flex-end; }
@@ -531,6 +538,11 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 
 /* ---- demo popup ----------------------------------------------------------------------- */
 .demodialog { width: min(520px, 94vw); }
+.helpdialog { width: min(860px, 94vw); }
+.helpcols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.helpcols h3 { margin: 6px 0 2px; font-size: 15px; }
+.helpcols .demolist { max-height: 56vh; }
+@media (max-width: 640px) { .helpcols { grid-template-columns: 1fr; } }
 .demolist { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-height: 60vh; overflow-y: auto; }
 .demoitem { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 14px; }
 .demoitem b { font-size: 14px; }

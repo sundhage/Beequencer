@@ -45,7 +45,7 @@ function lessons(api) {
           check: ctx => ctx.plays > 0,
         },
         {
-          text: 'One note, then silence: the cell has no <b>exit</b>, so the playhead stops there. <b>Drag</b> from the start cell to the hex on its right (or select the start cell and click that hex): a new cell, with an exit to it.',
+          text: 'One note, then silence: the cell has no <b>exit</b>, so the playhead stops there. <b>Drag</b> from the start cell to the hex on its right: a new cell, with an exit to it.',
           ghosts: [[1, 0]],
           check: ctx => has(ctx, 1, 0) && exit(ctx, 0, 0, 'E'),
           showMe: m => m.add(cell(1, 0, { pitch: 'rel', step: 1 })).exit(0, 0, 'E'),
@@ -292,8 +292,8 @@ function lessons(api) {
           showMe: m => { api.selectCell(0, 0); m.set(0, 0, { mode: 'random' }); },
         },
         {
-          text: 'Random, but repeatable: the <b>Seed</b> in the header decides the choices, so the same seed plays the same way every time. Tick <b>🎲</b> to get a new seed on every Play. (With random exits, the panel also has a weight per exit to make one more likely.)',
-          target: '#seed',
+          text: 'Random, but repeatable: the <b>Seed</b> in <b>⚙ Settings</b> decides the choices, so the same seed plays the same way every time. Tick <b>🎲</b> there to get a new seed on every Play. (With random exits, the panel also has a weight per exit to make one more likely.)',
+          target: '#settings',
         },
       ],
       outro: 'Cycle exits make structure (this ×3, then that), random exits make variation. Any cell can branch, not only the start.',
@@ -338,8 +338,8 @@ function lessons(api) {
           showMe: m => { api.selectCell(0, 1); m.set(0, 1, { rest: true, hold: false }); },
         },
         {
-          text: 'Forks add playheads, and paths that loop back into a fork keep adding more. <b>Playheads</b> in the header caps how many one start cell can have at a time; <b>merge</b> joins playheads that land on the same cell at the same moment.',
-          target: '#maxPh',
+          text: 'Forks add playheads, and paths that loop back into a fork keep adding more. <b>Playheads</b> in <b>⚙ Settings</b> caps how many one start cell can have at a time; <b>merge</b> joins playheads that land on the same cell at the same moment.',
+          target: '#settings',
         },
       ],
       outro: 'Forks turn one line into chords, canons and counter-melodies. Each playhead keeps its own pitch from the fork on.',
@@ -497,7 +497,7 @@ export function createTutor(api) {
     card.classList.remove('passed');
     card.classList.add('finished');
     $c('.tutorcount').textContent = '✓ done';
-    $c('.tutortext').innerHTML = `${lesson.outro}${following ? `<br><br>Next: <b>${following.title}</b>. ${following.blurb}` : '<br><br>That was the last lesson. Open a demo (Demo… in the panel) to see what the pieces add up to.'}`;
+    $c('.tutortext').innerHTML = `${lesson.outro}${following ? `<br><br>Next: <b>${following.title}</b>. ${following.blurb}` : '<br><br>That was the last lesson. Open a demo (❓ Help, Demos) to see what the pieces add up to.'}`;
     $c('.tutorshow').hidden = true;
     $c('.tutorskip').textContent = following ? `Next lesson ›` : 'Close';
   }

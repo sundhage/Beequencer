@@ -13,20 +13,14 @@
     <button id="play" class="primary" disabled>▶ Play</button>
     <span id="playInfo" class="playinfo"></span>
     <label>BPM <input id="bpm" type="number" min="20" max="300" value="120"></label>
-    <label>Seed <input id="seed" type="number" min="1" value="1234"></label>
-    <label class="check" title="New random seed every time Play is pressed"><input id="randSeed" type="checkbox"> 🎲</label>
-    <label title="How many playheads each start cell's family (forks included) may have at once">Playheads <input id="maxPh" type="number" min="1" max="64" value="8"></label>
-    <label class="check" title="Playheads on the same channel that enter the same cell at the same time become one"><input id="merge" type="checkbox" checked> merge</label>
+    <canvas id="vu" class="vu" width="200" height="26" title="Output level (internal synth), left and right"></canvas>
     <span class="spacer"></span>
-    <button id="learn" title="Guided lessons: learn how Beequencer works">🎓 Learn</button>
+    <button id="learn" title="Lessons and demos: learn how Beequencer works">❓ Help</button>
+    <button id="settings" title="Seed, playheads, merge and output">⚙ Settings</button>
     <span class="btngroup"><button id="clear" title="Start a new, empty pattern (keeps tempo and synth sounds; Ctrl+Z brings the old one back)">✨ New</button><button id="save" title="Download this creation as a JSON file">💾 Save</button>
     <button id="load" title="Open a JSON file saved earlier">📂 Load</button>
     <input id="loadFile" type="file" accept=".json,application/json" hidden>
     <button id="share" title="Get a link to this creation">🔗 Share</button></span>
-    <label title="Where the notes go: the built-in synth or a MIDI port"><select id="output">
-        <option value="internal">Internal synth</option>
-      </select>
-    </label>
   </header>
 
   <main>
@@ -86,7 +80,7 @@
 
       <div class="pane" data-pane="cell">
       <div id="noSel" class="hint">
-        <p><b>Click an empty hex</b> to create a cell. A new cell next to the selected one gets an exit from it automatically, so you can draw chains.</p>
+        <p><b>Click an empty hex</b> to create a cell (on its own, it becomes a start cell). With a cell selected, clicking empty space deselects.</p>
         <p><b>Shift+click</b> a neighbour to toggle an exit from the selected cell.</p>
         <p><b>Drag from a cell to a neighbour</b> to add an exit (or remove it if it's there; an empty neighbour gets a new cell). <b>Drag</b> on empty space to select several cells, <b>Ctrl+click</b> to add or remove one. <b>Alt+drag</b> a cell (or drag a selection, or drag further than one cell) to move, <b>Ctrl+drag</b> to copy.</p>
         <p><b>Pitch:</b> the start cell sets the root and scale. Other cells move by scale steps from the previous note (in a pentatonic scale +5 is an octave). A cell can instead play a static note or change the key.</p>
@@ -97,11 +91,38 @@
         <p id="multiInfo" class="hint multi" hidden></p>
         <div class="row head">
           <h2 id="cellTitle">Cell</h2>
-          <label class="check"><input id="fStart" type="checkbox"> start</label>
           <button id="fDelete" class="danger">Delete</button>
         </div>
 
         <p id="worldHint" class="hint small worldhint" hidden></p>
+        <fieldset>
+          <legend id="keyLegend">Playhead</legend>
+          <div class="row" id="startRow">
+            <label class="check" title="Playheads start here when you press Play (key S)"><input id="fStart" type="checkbox"> start cell</label>
+          </div>
+          <div class="row" id="chanRow">
+            <label>Synth / channel <select id="fChannel">
+              <option value="1">1 · Synth 1</option><option value="2">2 · Synth 2</option><option value="3">3 · Synth 3</option>
+              <option value="10">10 · Drums</option>
+            </select></label>
+            <span class="hint">everything started here plays on this channel</span>
+          </div>
+          <div class="row" id="setScaleRow">
+            <label class="check"><input id="fSetScale" type="checkbox"> change key here</label>
+          </div>
+          <div class="row" id="keyRow">
+            <label>Root <select id="fRootPc"></select></label>
+            <select id="fRootOct" title="Octave"></select>
+            <select id="fScale" title="Scale"></select>
+          </div>
+          <p id="keyHint" class="hint small"></p>
+          <div class="row" id="lifeRow">
+            <label class="check" id="fSetLifeLab" title="Give the playhead passing this cell a new lifetime (longer, shorter or forever)"><input id="fSetLife" type="checkbox"> set</label>
+            <label>Lifetime <input id="fLife" type="number" min="0" max="9999" placeholder="∞"></label>
+            <span class="hint" id="lifeHint"></span>
+          </div>
+        </fieldset>
+
         <fieldset>
           <legend id="pitchLegend">Pitch</legend>
           <div id="drumPick" class="drumpick" hidden></div>
@@ -138,31 +159,6 @@
         </fieldset>
 
         <fieldset>
-          <legend id="keyLegend">Key</legend>
-          <div class="row" id="setScaleRow">
-            <label class="check"><input id="fSetScale" type="checkbox"> change key here</label>
-          </div>
-          <div class="row" id="keyRow">
-            <label>Root <select id="fRootPc"></select></label>
-            <select id="fRootOct" title="Octave"></select>
-            <select id="fScale" title="Scale"></select>
-          </div>
-          <p id="keyHint" class="hint small"></p>
-          <div class="row" id="chanRow">
-            <label>Synth / channel <select id="fChannel">
-              <option value="1">1 · Synth 1</option><option value="2">2 · Synth 2</option><option value="3">3 · Synth 3</option>
-              <option value="10">10 · Drums</option>
-            </select></label>
-            <span class="hint">everything started here plays on this channel</span>
-          </div>
-          <div class="row" id="lifeRow">
-            <label class="check" id="fSetLifeLab" title="Give the playhead passing this cell a new lifetime (longer, shorter or forever)"><input id="fSetLife" type="checkbox"> set</label>
-            <label>Lifetime <input id="fLife" type="number" min="0" max="9999" placeholder="∞"></label>
-            <span class="hint" id="lifeHint"></span>
-          </div>
-        </fieldset>
-
-        <fieldset>
           <legend>Exits</legend>
           <div class="row modes">
             <label class="check"><input type="radio" name="mode" value="random"> random</label>
@@ -184,32 +180,49 @@
         </fieldset>
       </div>
 
-      <fieldset class="file">
-        <legend>Pattern</legend>
-        <div class="row">
-          <button id="demo" title="Open a demo pattern">Demo…</button>
-        </div>
-      </fieldset>
       </div>
     </aside>
   </main>
 
-  <dialog id="learnDialog" class="beatdialog demodialog">
+  <dialog id="helpDialog" class="beatdialog demodialog helpdialog">
     <form method="dialog" class="beathead">
-      <h2>🎓 Learn</h2>
+      <h2>❓ Help</h2>
       <button value="cancel" class="x" title="Close (Esc)">×</button>
     </form>
-    <p class="hint small">Short guided lessons: each starts from a small pattern and tells you what to try. Your own pattern can be brought back afterwards.</p>
-    <div id="learnList" class="demolist"></div>
+    <div class="helpcols">
+      <section>
+        <h3>🎓 Lessons</h3>
+        <p class="hint small">Short guided lessons: each starts from a small pattern and tells you what to try. Your own pattern can be brought back afterwards.</p>
+        <div id="learnList" class="demolist"></div>
+      </section>
+      <section>
+        <h3>🎵 Demos</h3>
+        <p class="hint small">Opening a demo replaces what's on the grid and the synth sounds. What was open before can be brought back afterwards.</p>
+        <div id="demoList" class="demolist"></div>
+      </section>
+    </div>
   </dialog>
 
-  <dialog id="demoDialog" class="beatdialog demodialog">
+  <dialog id="settingsDialog" class="beatdialog settingsdialog">
     <form method="dialog" class="beathead">
-      <h2>Demos</h2>
+      <h2>⚙ Settings</h2>
       <button value="cancel" class="x" title="Close (Esc)">×</button>
     </form>
-    <p class="hint small">Opening a demo replaces what's on the grid and the synth sounds. What was open before can be brought back afterwards.</p>
-    <div id="demoList" class="demolist"></div>
+    <div class="setrows">
+      <label for="output">Output</label>
+      <div><select id="output"><option value="internal">Internal synth</option></select>
+        <p class="hint small">Where the notes go: the built-in synth or a MIDI port.</p></div>
+      <label for="seed">Seed</label>
+      <div><input id="seed" type="number" min="1" value="1234">
+        <label class="check"><input id="randSeed" type="checkbox"> 🎲 new seed on every Play</label>
+        <p class="hint small">Decides random exits: the same seed plays the same way every time.</p></div>
+      <label for="maxPh">Playheads</label>
+      <div><input id="maxPh" type="number" min="1" max="64" value="8">
+        <p class="hint small">How many playheads each start cell's family (forks included) may have at once.</p></div>
+      <label for="merge">Merge</label>
+      <div><label class="check"><input id="merge" type="checkbox" checked> merge playheads</label>
+        <p class="hint small">Playheads on the same channel that enter the same cell at the same time become one.</p></div>
+    </div>
   </dialog>
 
   <dialog id="shareDialog" class="beatdialog sharedialog">
