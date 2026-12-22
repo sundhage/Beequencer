@@ -261,6 +261,13 @@ export class Synth {
 const WORKLET_URL = new URL('./dsp-worklet.js', import.meta.url);
 const WASM_URL = new URL('../engine/dsp.wasm', import.meta.url);
 
+// With the offline copy (service worker) active, fetch the sound engine's files
+// once in the background, so the app also plays offline before Play was pressed.
+export function prefetchSoundEngine() {
+  if (!navigator.serviceWorker?.controller) return;
+  for (const url of [WORKLET_URL, WASM_URL]) fetch(url).catch(() => {});
+}
+
 export class SynthRack {
   constructor(ctx, destination = ctx.destination) {
     this.ctx = ctx;
@@ -291,7 +298,11 @@ export class SynthRack {
 
   async _load() {
     const ctx = this.ctx;
-    await ctx.audioWorklet.addModule(`${WORKLET_URL}?v=${Date.now()}`);
+    // fetched as text and loaded from a blob: worklet scripts bypass the service
+    // worker, a normal fetch doesn't, so this also works offline
+    const code = await (await fetch(`${WORKLET_URL}?v=${Date.now()}`)).text();
+    const blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    try { await ctx.audioWorklet.addModule(blobUrl); } finally { URL.revokeObjectURL(blobUrl); }
     const wasm = await (await fetch(`${WASM_URL}?v=${Date.now()}`)).arrayBuffer();
     const node = new AudioWorkletNode(ctx, 'beequencer-dsp', {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm },

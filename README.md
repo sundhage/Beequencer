@@ -222,6 +222,18 @@ at the bottom switches to the full editor anyway. Add `?play` to the address to
 get the play view on a computer, or `?edit` to skip it on a phone. On an iPhone,
 sound plays even with the silent switch on (iOS 17 and newer).
 
+## Install as an app
+
+Beequencer can be installed and then runs in its own window with its own icon:
+in Chrome or Edge use the **Install** button in the address bar (or the menu:
+Edge **Apps → Install this site as an app**, Chrome **Cast, save and share →
+Install page as app**); on an iPhone, Safari **Share → Add to Home Screen**; on a
+Mac, Safari **File → Add to Dock**. It is still the live site, so updates arrive
+by themselves. After one visit it also opens and plays offline: a small service
+worker (`web/sw.js`) keeps a copy of every file, but always fetches the latest
+version first when online (it isn't used on localhost). The manifest is
+`web/manifest.webmanifest`, the icons are in `web/img/`.
+
 ## Run it
 
 The compiled engine (`web/engine/hexseq.wasm`) is included, so you only need a

@@ -1,5 +1,5 @@
 import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
-import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE } from './synth.js';
+import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, prefetchSoundEngine } from './synth.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
 import { voiceForNote } from './drums.js';
 import { DRUM_IDS, DRUM_NAMES, DRUM_PARAM_LIST, DRUM_DEFAULTS, drumParamForCC, drumParamCC, specFromCC, specToCC } from './synth-params.js';
@@ -2462,6 +2462,7 @@ async function boot() {
   updateViewBox();
   renderPanel();
   requestAnimationFrame(frame);
+  setTimeout(prefetchSoundEngine, 3000);
   if (PLAY_MODE) setupPlayView();
   await openSharedFromUrl();
   try {
