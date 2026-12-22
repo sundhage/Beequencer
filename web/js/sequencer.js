@@ -1615,19 +1615,23 @@ function bindPanel() {
   $('output').addEventListener('change', () => { endPreview(); allNotesOff(); state.output = $('output').value; syncSynthTab(); });
 
   // pattern
-  $('save').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'beequencer-pattern.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $('save').addEventListener('click', savePattern);
+  $('saveForm').addEventListener('submit', e => {
+    if (e.submitter?.value !== 'save') return;
+    const name = cleanFileName($('saveName').value);
+    if (!name) { e.preventDefault(); $('saveName').focus(); return; }
+    downloadPattern(name);
   });
   $('load').addEventListener('click', () => $('loadFile').click());
   $('loadFile').addEventListener('change', async () => {
     const f = $('loadFile').files[0];
     if (!f) return;
-    try { deserialize(JSON.parse(await f.text())); syncSettingsUI(); commit(); }
+    try {
+      deserialize(JSON.parse(await f.text()));
+      // a pattern without a title is named after its file (the next Save suggests it)
+      if (!state.title) state.title = f.name.replace(/\.json$/i, '');
+      syncSettingsUI(); commit();
+    }
     catch (err) { setStatus(`Could not load: ${err.message}`); }
     $('loadFile').value = '';
   });
@@ -1723,6 +1727,58 @@ function syncSettingsUI() {
   $('playInfo').textContent = `${state.bpm} BPM`;
 }
 
+// ---------------------------------------------------------------------------
+// Saving: a real "Save as" dialog where the browser has one (Chrome, Edge),
+// otherwise a name prompt and a download. The name also becomes the pattern's
+// title (shown in the Demo list when the file is put in web/demos/).
+
+const cleanFileName = s => String(s || '').replace(/\.json$/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim().slice(0, 120);
+
+async function savePattern() {
+  const suggested = cleanFileName(state.title) || 'Beequencer pattern';
+  if (window.showSaveFilePicker) {
+    let handle;
+    try {
+      handle = await window.showSaveFilePicker({
+        suggestedName: `${suggested}.json`,
+        types: [{ description: 'Beequencer pattern', accept: { 'application/json': ['.json'] } }],
+      });
+    } catch (err) {
+      if (err.name === 'AbortError') return; // cancelled
+      handle = null;                          // not allowed here: fall back to the name prompt
+    }
+    if (handle) {
+      try {
+        state.title = cleanFileName(handle.name) || state.title;
+        const w = await handle.createWritable();
+        await w.write(JSON.stringify(serialize(), null, 2));
+        await w.close();
+        saveLocal();
+        setStatus(`Saved "${handle.name}"`);
+      } catch (err) { setStatus(`Could not save: ${err.message}`); }
+      return;
+    }
+  }
+  $('saveName').value = suggested;
+  $('saveDialog').showModal();
+  $('saveName').select();
+}
+
+function downloadPattern(name) {
+  state.title = name;
+  saveLocal();
+  const blob = new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}.json`;
+  a.hidden = true;
+  document.body.appendChild(a); // Firefox needs the link in the page
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setStatus(`Saved "${name}.json" to your downloads`);
+}
+
 function onKey(e) {
   if (PLAY_MODE && e.key !== ' ') return;
   const tag = e.target.tagName;
@@ -1736,6 +1792,7 @@ function onKey(e) {
       case 'z': e.preventDefault(); e.shiftKey ? redo() : undo(); break;
       case 'y': e.preventDefault(); redo(); break;
       case 'a': e.preventDefault(); selectAll(); break;
+      case 's': e.preventDefault(); savePattern(); break;
     }
     return;
   }

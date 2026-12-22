@@ -32,7 +32,7 @@
     <span class="spacer"></span>
     <button id="learn" title="Lessons and demos: learn how Beequencer works">❓ Help</button>
     <button id="settings" title="Seed, playheads, merge and output">⚙ Settings</button>
-    <span class="btngroup"><button id="clear" title="Start a new, empty pattern (keeps tempo and synth sounds; Ctrl+Z brings the old one back)">✨ New</button><button id="save" title="Download this creation as a JSON file">💾 Save</button>
+    <span class="btngroup"><button id="clear" title="Start a new, empty pattern (keeps tempo and synth sounds; Ctrl+Z brings the old one back)">✨ New</button><button id="save" title="Save this creation as a file (Ctrl+S)">💾 Save</button>
     <button id="load" title="Open a JSON file saved earlier">📂 Load</button>
     <input id="loadFile" type="file" accept=".json,application/json" hidden>
     <button id="share" title="Get a link to this creation">🔗 Share</button></span>
@@ -244,6 +244,21 @@
       <div><label class="check"><input id="merge" type="checkbox" checked> merge playheads</label>
         <p class="hint small">Playheads on the same channel that enter the same cell at the same time become one.</p></div>
     </div>
+  </dialog>
+
+  <dialog id="saveDialog" class="beatdialog savedialog">
+    <form method="dialog" id="saveForm">
+      <div class="beathead">
+        <h2>💾 Save pattern</h2>
+        <button value="cancel" class="x" title="Close (Esc)" formnovalidate>×</button>
+      </div>
+      <label class="savename">Name <input id="saveName" type="text" maxlength="120" spellcheck="false" autocomplete="off"></label>
+      <p class="hint small">Saved as a .json file in your downloads folder. Open it again with 📂 Load.</p>
+      <div class="row saverow">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="save" class="primary">Save</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="shareDialog" class="beatdialog sharedialog">

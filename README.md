@@ -387,6 +387,10 @@ brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
   `R` rest, `S` start cell, `Del` delete, `Space` play/stop, `Esc` deselect.
 - Double-click a parameter slider to reset it.
 - Patterns autosave to the browser; **💾 Save / 📂 Load** in the header (next to 🔗 Share) for JSON files.
+  **Save** (or `Ctrl+S`) asks for a name: in Chrome and Edge with the system's
+  Save as dialog (pick any folder), elsewhere with a name box and a download.
+  The name also becomes the pattern's title, which the Demo list shows; a
+  loaded file without a title gets its file name.
 - Note names use 60 = C4.
 
 ## Layout
