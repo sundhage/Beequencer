@@ -56,7 +56,15 @@
         1
       ],
       "start": true,
-      "params": [],
+      "params": [
+        {
+          "type": "cc",
+          "cc": 1,
+          "value": 0,
+          "ramp": false,
+          "rel": false
+        }
+      ],
       "drums": []
     },
     {
@@ -78,7 +86,7 @@
       "dur": 480,
       "durMode": "rel",
       "durMs": 250,
-      "durRel": -15,
+      "durRel": -10,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -108,7 +116,15 @@
         1
       ],
       "start": false,
-      "params": [],
+      "params": [
+        {
+          "type": "cc",
+          "cc": 1,
+          "value": 4,
+          "ramp": true,
+          "rel": true
+        }
+      ],
       "drums": []
     },
     {
@@ -130,7 +146,7 @@
       "dur": 480,
       "durMode": "rel",
       "durMs": 250,
-      "durRel": -15,
+      "durRel": -5,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -160,7 +176,15 @@
         1
       ],
       "start": false,
-      "params": [],
+      "params": [
+        {
+          "type": "cc",
+          "cc": 1,
+          "value": 2,
+          "ramp": true,
+          "rel": true
+        }
+      ],
       "drums": []
     },
     {
@@ -213,186 +237,6 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
-    },
-    {
-      "q": -2,
-      "r": 2,
-      "pitch": "rel",
-      "step": 0,
-      "note": 60,
-      "rest": true,
-      "hold": false,
-      "root": 57,
-      "scale": "minpenta",
-      "setScale": false,
-      "life": 0,
-      "setLife": false,
-      "channel": 2,
-      "vel": 100,
-      "gate": 80,
-      "dur": 480,
-      "durMode": "time",
-      "durMs": 2000,
-      "durRel": 0,
-      "velRel": false,
-      "velStep": 0,
-      "mode": "cycle",
-      "exits": [
-        true,
-        false,
-        false,
-        false,
-        false,
-        false
-      ],
-      "weights": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "order": [],
-      "repeats": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "start": false,
-      "params": [
-        {
-          "type": "cc",
-          "cc": 1,
-          "value": 65,
-          "ramp": true,
-          "rel": false
-        }
-      ],
-      "drums": []
-    },
-    {
-      "q": -3,
-      "r": 2,
-      "pitch": "rel",
-      "step": 0,
-      "note": 60,
-      "rest": true,
-      "hold": false,
-      "root": 57,
-      "scale": "minpenta",
-      "setScale": false,
-      "life": 0,
-      "setLife": false,
-      "channel": 2,
-      "vel": 100,
-      "gate": 80,
-      "dur": 480,
-      "durMode": "note",
-      "durMs": 2000,
-      "durRel": 0,
-      "velRel": false,
-      "velStep": 0,
-      "mode": "cycle",
-      "exits": [
-        true,
-        false,
-        false,
-        false,
-        false,
-        false
-      ],
-      "weights": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "order": [],
-      "repeats": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "start": true,
-      "params": [
-        {
-          "type": "cc",
-          "cc": 1,
-          "value": 0,
-          "ramp": false,
-          "rel": false
-        }
-      ],
-      "drums": []
-    },
-    {
-      "q": -1,
-      "r": 2,
-      "pitch": "rel",
-      "step": 0,
-      "note": 60,
-      "rest": true,
-      "hold": false,
-      "root": 57,
-      "scale": "minpenta",
-      "setScale": false,
-      "life": 0,
-      "setLife": false,
-      "channel": 2,
-      "vel": 100,
-      "gate": 80,
-      "dur": 480,
-      "durMode": "time",
-      "durMs": 2000,
-      "durRel": 0,
-      "velRel": false,
-      "velStep": 0,
-      "mode": "cycle",
-      "exits": [
-        false,
-        false,
-        false,
-        false,
-        false,
-        false
-      ],
-      "weights": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "order": [],
-      "repeats": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "start": false,
-      "params": [
-        {
-          "type": "cc",
-          "cc": 1,
-          "value": 127,
-          "ramp": true,
-          "rel": false
-        }
-      ],
       "drums": []
     }
   ],
@@ -598,7 +442,7 @@
     }
   },
   "view": {
-    "cx": -18.186533479473212,
+    "cx": 36.373066958946424,
     "cy": -57.69061444834952,
     "zoom": 0.711766525753023,
     "hex": 42
