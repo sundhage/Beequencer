@@ -98,8 +98,14 @@ moves on by itself when the pattern shows the step is done. **Show me** does a s
 for you, **Skip ›** jumps ahead, **×** leaves; the notice then offers to bring back
 what was open before. Finished lessons get a ✓ in the list (kept in the browser).
 
-The basics so far: 1. Cells and playheads, 2. Loops, 3. Melody (relative steps,
-scales, loops that don't drift), 4. Rests and holds. Lessons live in
+The basics so far: 1. Cells and playheads, 2. Loops, 3. Static notes (every cell
+names its note: the easy way to write a melody), 4. Relative steps (steps that
+follow the note before them, in the start cell's scale: move a whole melody by
+changing one note, octaves, loops that don't drift), 5. Rests and holds. Then:
+6. Branching (cycle exits with repeat counts, random exits and the seed), 7. Forks
+(lines at the same time, a delayed line, the playhead limit and merge), 8. Drums
+(drum cells, selecting several cells, and a 3-against-4 polyrhythm). While a
+lesson runs, the view keeps the cells clear of the lesson card. Lessons live in
 `web/js/tutorial.js`: a lesson is a starting pattern plus steps with a text, an
 optional highlight, a check on the pattern and a "Show me" action.
 

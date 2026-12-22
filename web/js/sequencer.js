@@ -627,13 +627,21 @@ function minZoom() {
   return Math.min(MAX_ZOOM, Math.min(w / bw, h / bh));
 }
 
+// Screen pixels on the left of the grid covered by the Learn card (0 otherwise,
+// or when the grid is too narrow to spare them): the view keeps cells out of it.
+let viewInsetLeft = 0;
+const viewInset = w => (viewInsetLeft && w - viewInsetLeft > 320 ? viewInsetLeft : 0);
+
 function clampView() {
   const v = state.view;
   v.zoom = Math.min(MAX_ZOOM, Math.max(minZoom(), v.zoom));
   const { w, h } = svgSize();
-  const hw = w / v.zoom / 2, hh = h / v.zoom / 2;
+  const inset = viewInset(w);
+  const shift = inset / 2 / v.zoom;           // world units from the view centre to the free part's centre
+  const hw = (w - inset) / v.zoom / 2, hh = h / v.zoom / 2;
   const { x0, y0, x1, y1 } = area.box;
-  v.cx = (x1 - x0) <= 2 * hw ? (x0 + x1) / 2 : Math.min(x1 - hw, Math.max(x0 + hw, v.cx));
+  const c = v.cx + shift;
+  v.cx = ((x1 - x0) <= 2 * hw ? (x0 + x1) / 2 : Math.min(x1 - hw, Math.max(x0 + hw, c))) - shift;
   v.cy = (y1 - y0) <= 2 * hh ? (y0 + y1) / 2 : Math.min(y1 - hh, Math.max(y0 + hh, v.cy));
 }
 
@@ -691,7 +699,10 @@ function fitView({ save = true } = {}) {
   if (!state.cells.size) ({ x0, y0, x1, y1 } = area.box);
   else { const m = HEX * (PLAY_MODE ? 1.3 : 2.5); x0 -= m; x1 += m; y0 -= m; y1 += m; }
   const { w, h } = svgSize();
-  state.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(1.6, w / (x1 - x0), h / (y1 - y0)) };
+  const inset = viewInset(w);
+  const zoom = Math.min(1.6, (w - inset) / (x1 - x0), h / (y1 - y0));
+  // centre the content in what is left of the width
+  state.view = { cx: (x0 + x1) / 2 - inset / 2 / zoom, cy: (y0 + y1) / 2, zoom };
   if (save) { updateViewBox(); saveViewSoon(); }
 }
 
@@ -2288,6 +2299,7 @@ function setupLearn() {
       commit();
       fitView();
     },
+    setInset(on) { viewInsetLeft = on ? 410 : 0; updateViewBox(); },
     mutate(fn) { fn(state); commit(); },
     selectCell(q, r) { if (state.cells.has(key(q, r))) { selectOnly(key(q, r)); commit(); } },
     selectNone() { clearSelection(); commit(); },
