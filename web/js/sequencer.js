@@ -1979,6 +1979,9 @@ async function play() {
   transport.starting = true;
   setStatus('Starting audio…');
   await audioClockReady();
+  if (state.output === 'internal' && rack) {
+    try { await rack.ready; } catch (err) { setStatus(`The sound engine didn't start: ${err.message}`); }
+  }
   transport.starting = false;
   if (state.randomizeSeed) {
     state.seed = 1 + Math.floor(Math.random() * 2 ** 31 - 1);
@@ -2069,6 +2072,7 @@ function stop({ finished = false } = {}) {
   clearInterval(transport.timer);
   transport.playing = false;
   const t = nowSec();
+  if (state.output === 'internal') rack?.cancelFrom(t + transport.audioOffset);
   for (const e of engine.stop(transport.renderedTick)) if (e.kind === EVENT_MIDI) sendMidi(midiBytes(e), t);
   // Events up to LOOKAHEAD ahead are already scheduled downstream; silence
   // now and again just after that window.

@@ -4,9 +4,11 @@ import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, nor
 
 export { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS };
 
-// A small polyphonic WebAudio test synth driven by raw MIDI bytes, and a rack of
-// three of them (channels 1-3) plus a drum kit (channel 10) feeding shared
-// reverb and delay.
+// A rack of three polyphonic synths (channels 1-3) plus a drum kit (channel 10)
+// feeding a shared reverb and delay, driven by raw MIDI bytes. The sound is made
+// by the C++ engine (synth/src/dsp.cpp, compiled to web/engine/dsp.wasm) in an
+// AudioWorklet; the classes here keep the parameters (for the UI, presets and
+// saving), resolve CC mappings, and send timed events to it.
 //
 // Each synth voice: osc 1 + osc 2 (own wave, pitch, detune) + sub + noise ->
 // filter (LP/HP/BP, own envelope, key tracking) -> amp envelope.
@@ -132,91 +134,45 @@ export function normalizeCCMap(list) {
 }
 
 // ---------------------------------------------------------------------------
+// Engine ids: synth parameters are numbered in DEFAULT_PARAMS order (the C++
+// enum SynthParam follows it); menus are sent as their index.
 
-function driveCurve(amount) {
-  if (amount <= 0) return null;
-  const k = 1 + amount * 30, n = 1024, curve = new Float32Array(n);
-  const norm = Math.tanh(k);
-  for (let i = 0; i < n; i++) {
-    const x = (i / (n - 1)) * 2 - 1;
-    curve[i] = Math.tanh(k * x) / norm;
-  }
-  return curve;
-}
-
-// Sets an AudioParam: immediately (while building a synth, so nothing fades in
-// from the node's default) or with a short glide (live edits).
-function setAP(param, value, t, immediate, tc = 0.02) {
-  if (immediate) { param.cancelScheduledValues(0); param.value = value; }
-  else param.setTargetAtTime(value, t, tc);
-}
-
-// Value of an ADSR-shaped envelope (0..1, sustain level s) at time `dt` after
-// the note started (exponential decay like setTargetAtTime with tau = d/3).
-function adsrAt(dt, a, d, s) {
-  if (dt <= 0) return 0;
-  if (dt < a) return dt / a;
-  return s + (1 - s) * Math.exp(-(dt - a) / Math.max(1e-4, d / 3));
+const SYNTH_IDS = new Map(Object.keys(DEFAULT_PARAMS).map((k, i) => [k, i]));
+const RACK_IDS = {
+  reverbSize: 0, reverbDamp: 1, reverbReturn: 2, delayTime: 3, delayFeedback: 4, delayTone: 5,
+  delayReturn: 6, pingPong: 7, masterVolume: 8, kitVolume: 9, kitReverb: 10, kitDelay: 11,
+};
+const MENUS = { wave: WAVES, wave2: WAVES, filterType: FILTER_TYPES, lfoShape: LFO_SHAPES };
+function encode(key, v) {
+  if (MENUS[key]) return Math.max(0, MENUS[key].indexOf(v));
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  const n = +v;
+  return Number.isFinite(n) ? n : 0;
 }
 
 export class Synth {
-  constructor(ctx, out, { params = DEFAULT_PARAMS, sends = null, noise = null } = {}) {
-    this.ctx = ctx;
+  constructor(rack, channel, params = DEFAULT_PARAMS) {
+    this.rack = rack;
+    this.ctx = rack.ctx;
+    this.channel = channel;
     this.params = { ...DEFAULT_PARAMS, ...params };
     this.state = {
       mod: 0, bendRaw: 0, brightness: 64, volume: 100, sustain: false,
       lastNote: null, lastVelocity: 0, voices: 0, events: 0,
     };
-    this.voices = [];
     this.listeners = [];
     this.displayQueue = [];
-    this.noiseBuffer = noise;
-    this.lastFreq = null;
     this.ccMap = [];          // CC -> parameter mappings (a mapped CC loses its built-in job)
     this.paramsMoved = false; // set when a mapped CC changed a parameter (for the UI)
-    this._cc7 = 100;
-
-    // voices -> drive -> tremolo -> master (CC7 x level) -> pan -> out + sends
-    this.voiceBus = ctx.createGain();
-    this.drive = ctx.createWaveShaper();
-    this.drive.oversample = '2x';
-    this.trem = ctx.createGain();
-    this.master = ctx.createGain();
-    this.panner = ctx.createStereoPanner();
-    this.voiceBus.connect(this.drive).connect(this.trem).connect(this.master).connect(this.panner).connect(out);
-    this.reverbSend = ctx.createGain();
-    this.delaySend = ctx.createGain();
-    if (sends) {
-      this.panner.connect(this.reverbSend).connect(sends.reverb);
-      this.panner.connect(this.delaySend).connect(sends.delay);
-    }
-
-    this.lfo = ctx.createOscillator();
-    this.lfoPitchGain = ctx.createGain();   // cents -> osc detune
-    this.lfoFilterGain = ctx.createGain();  // cents -> filter detune
-    this.lfoAmpGain = ctx.createGain();     // -> tremolo gain
-    this.lfo.connect(this.lfoPitchGain);
-    this.lfo.connect(this.lfoFilterGain);
-    this.lfo.connect(this.lfoAmpGain).connect(this.trem.gain);
-    this.lfo.start();
-
-    this.bendSrc = ctx.createConstantSource();   // cents -> osc detune
-    this.bendSrc.offset.value = 0;
-    this.bendSrc.start();
-    this.brightSrc = ctx.createConstantSource(); // cents -> filter detune (CC74)
-    this.brightSrc.offset.value = 0;
-    this.brightSrc.start();
-
-    this._immediate = true;
-    for (const k of SOUND_PARAM_KEYS) this._applyParam(k, this.params[k], ctx.currentTime);
-    this._applyLevel(ctx.currentTime);
-    this._immediate = false;
+    for (const k of SOUND_PARAM_KEYS) this.setParam(k, this.params[k]);
+    this.setParam('maxVoices', this.params.maxVoices);
   }
 
-  // t: when the change takes effect (AudioContext time, default now)
-  setParam(name, value, t = this.ctx.currentTime) {
+  // t: when the change takes effect (AudioContext time, 0 = now)
+  setParam(name, value, t = 0) {
     this.params[name] = value;
-    this._applyParam(name, value, Math.max(t, this.ctx.currentTime));
+    const id = SYNTH_IDS.get(name);
+    if (id !== undefined) this.rack._send(['p', t, this.channel, id, encode(name, value)]);
   }
 
   // Sets several sound parameters at once (unknown keys are ignored).
@@ -235,20 +191,21 @@ export class Synth {
     const d1 = bytes[1] ?? 0, d2 = bytes[2] ?? 0;
     if (status < 0x80 || status === 0xF0) return;
     for (const fn of this.listeners) fn(bytes, t);
+    const send = () => this.rack._send(['m', t, status | this.channel, d1, d2]);
     switch (status) {
       case 0x90:
-        if (d2 > 0) this.noteOn(d1, d2, t); else this.noteOff(d1, t);
+        send();
+        if (d2 > 0) this._display(t, s => { s.lastNote = d1; s.lastVelocity = d2; });
         break;
       case 0x80:
-        this.noteOff(d1, t);
+        send();
         break;
       case 0xB0:
         this.controlChange(d1, d2, t);
         break;
       case 0xE0: {
+        send();
         const raw = ((d2 << 7) | d1) - 8192;
-        this._bendRaw = raw;
-        this._applyBend(t);
         this._display(t, s => { s.bendRaw = raw; });
         break;
       }
@@ -266,193 +223,27 @@ export class Synth {
         mapped = true;
         const v = ccToParam(m.param, value);
         if (v === undefined) continue;
-        // Set right away: MIDI arrives in time order, so a note scheduled for the
-        // same moment (the sequencer schedules a little ahead) already uses it.
-        // Sounding notes and audio settings change at the CC's own time t.
+        // takes effect at the CC's own time, so a note at the same moment uses it
         this.setParam(m.param, v, t);
         this._display(t, () => { this.paramsMoved = true; });
       }
       if (mapped) { this._display(t, s => { s.lastCC = { cc, value }; }); return; }
     }
+    this.rack._send(['m', t, 0xB0 | this.channel, cc, value]);
     switch (cc) {
-      case 1:
-        this._modValue = value;
-        this._applyMod(t);
-        this._display(t, s => { s.mod = value; });
-        break;
-      case 7:
-        this._cc7 = value;
-        this._applyLevel(t);
-        this._display(t, s => { s.volume = value; });
-        break;
-      case 74:
-        this.brightSrc.offset.setTargetAtTime(((value - 64) / 64) * 2400, t, 0.01);
-        this._display(t, s => { s.brightness = value; });
-        break;
-      case 64: {
-        const down = value >= 64;
-        this._sustainDown = down;
-        if (!down) for (const v of this.voices) if (v.held && !v.released) this._release(v, t);
-        this._display(t, s => { s.sustain = down; });
-        break;
-      }
-      case 120:
-        for (const v of this.voices) this._release(v, t, true);
-        break;
-      case 123:
-        for (const v of this.voices) this._release(v, t);
-        break;
+      case 1: this._display(t, s => { s.mod = value; }); break;
+      case 7: this._display(t, s => { s.volume = value; }); break;
+      case 74: this._display(t, s => { s.brightness = value; }); break;
+      case 64: this._display(t, s => { s.sustain = value >= 64; }); break;
     }
   }
 
-  noteOn(note, velocity, t) {
-    const p = this.params, ctx = this.ctx;
-    for (const v of this.voices) if (v.note === note && !v.released) this._release(v, t, true);
-    const sounding = this.voices.filter(v => !v.released);
-    if (sounding.length >= p.maxVoices) this._release(sounding[0], t, true);
-
-    const vel = velocity / 127;
-    const freq = 440 * Math.pow(2, (note - 69) / 12);
-    const fromFreq = p.glide > 0 && this.lastFreq ? this.lastFreq : null;
-    this.lastFreq = freq;
-
-    // ---- filter with its own envelope
-    const filt = ctx.createBiquadFilter();
-    filt.type = FILTER_TYPES.includes(p.filterType) ? p.filterType : 'lowpass';
-    filt.Q.value = p.resonance;
-    const velScale = 1 - p.velToFilter + p.velToFilter * vel * 1.5;
-    const keyScale = Math.pow(2, ((note - 60) / 12) * p.keyTrack);
-    const base = Math.min(16000, Math.max(40, p.cutoff * velScale * keyScale));
-    const peak = Math.min(18000, Math.max(40, base * p.envAmount));
-    const fSus = base + (peak - base) * p.fSustain;
-    filt.frequency.setValueAtTime(base, t);
-    filt.frequency.linearRampToValueAtTime(peak, t + p.fAttack);
-    filt.frequency.setTargetAtTime(fSus, t + p.fAttack, Math.max(1e-4, p.fDecay / 3));
-    this.brightSrc.connect(filt.detune);
-    this.lfoFilterGain.connect(filt.detune);
-
-    // ---- amp envelope
-    const amp = ctx.createGain();
-    const velCurve = 0.02 + 0.22 * Math.pow(vel, 1.6);
-    const peakGain = p.velToAmp * velCurve + (1 - p.velToAmp) * 0.2;
-    amp.gain.setValueAtTime(0, t);
-    amp.gain.linearRampToValueAtTime(peakGain, t + p.attack);
-    amp.gain.setTargetAtTime(peakGain * p.sustain, t + p.attack, Math.max(1e-4, p.decay / 3));
-
-    // ---- sources
-    const sources = [];
-    const mix = Math.min(1, Math.max(0, p.oscMix));
-    const addOsc = (type, ratio, cents, level, modulated = true) => {
-      if (level <= 0) return;
-      const o = ctx.createOscillator();
-      o.type = WAVES.includes(type) ? type : 'sawtooth';
-      const target = freq * ratio;
-      if (fromFreq) {
-        o.frequency.setValueAtTime(fromFreq * ratio, t);
-        o.frequency.exponentialRampToValueAtTime(target, t + p.glide);
-      } else {
-        o.frequency.setValueAtTime(target, t);
-      }
-      o.detune.value = cents;
-      if (modulated) {
-        this.lfoPitchGain.connect(o.detune);
-        this.bendSrc.connect(o.detune);
-      }
-      const g = ctx.createGain();
-      g.gain.value = level;
-      o.connect(g).connect(filt);
-      o.start(t);
-      sources.push(o);
-    };
-    addOsc(p.wave, 1, -p.detune, Math.min(1, 2 * (1 - mix)) * p.oscLevel);
-    addOsc(p.wave2, Math.pow(2, p.osc2Semi / 12), p.detune, Math.min(1, 2 * mix) * p.oscLevel);
-    addOsc('square', 0.5, 0, p.subLevel * 0.8);
-    if (p.noiseLevel > 0 && this.noiseBuffer) {
-      const n = ctx.createBufferSource();
-      n.buffer = this.noiseBuffer;
-      n.loop = true;
-      const g = ctx.createGain();
-      g.gain.value = p.noiseLevel * 0.6;
-      n.connect(g).connect(filt);
-      n.start(t, Math.random() * 1.5);
-      sources.push(n);
-    }
-    if (!sources.length) { // everything at zero: keep a silent source so the voice ends normally
-      const o = ctx.createOscillator();
-      o.connect(ctx.createGain()).gain.value = 0;
-      o.start(t);
-      sources.push(o);
-    }
-    filt.connect(amp).connect(this.voiceBus);
-
-    const voice = {
-      note, t, sources, filt, amp, peakGain, released: false, held: false,
-      cutoffAt: p.cutoff, // cutoff when the note started; later changes bend its filter
-      a: p.attack, d: p.decay, s: p.sustain,
-      fa: p.fAttack, fd: p.fDecay, fs: p.fSustain, base, peak,
-    };
-    sources[0].onended = () => this._cleanup(voice);
-    this.voices.push(voice);
-    this._display(t, s => { s.lastNote = note; s.lastVelocity = velocity; });
-  }
-
-  noteOff(note, t) {
-    for (const v of this.voices) {
-      if (v.note !== note || v.released || v.held) continue;
-      if (this._sustainDown) v.held = true;
-      else this._release(v, t);
-    }
-  }
-
-  allOff() {
-    const t = this.ctx.currentTime;
-    for (const v of this.voices) this._release(v, t, true);
-  }
+  allOff() { this.rack._send(['m', 0, 0xB0 | this.channel, 120, 0]); }
 
   pollDisplay() {
     const now = this.ctx.currentTime;
     while (this.displayQueue.length && this.displayQueue[0].t <= now) this.displayQueue.shift().fn(this.state);
-    this.state.voices = this.voices.filter(v => !v.released).length;
-  }
-
-  // ---- internals ---------------------------------------------------------
-
-  _applyParam(name, value, t) {
-    const im = this._immediate;
-    switch (name) {
-      case 'vibratoRate': setAP(this.lfo.frequency, value, t, im); break;
-      case 'lfoShape': this.lfo.type = LFO_SHAPES.includes(value) ? value : 'sine'; break;
-      case 'vibratoDepth': case 'lfoPitch': this._applyMod(t); break;
-      case 'lfoFilter': setAP(this.lfoFilterGain.gain, value, t, im); break;
-      case 'lfoAmp':
-        setAP(this.lfoAmpGain.gain, value * 0.5, t, im);
-        setAP(this.trem.gain, 1 - value * 0.5, t, im);
-        break;
-      case 'bendRange': this._applyBend(t); break;
-      case 'drive': this.drive.curve = driveCurve(value); this._applyLevel(t); break;
-      case 'level': this._applyLevel(t); break;
-      case 'pan': setAP(this.panner.pan, Math.max(-1, Math.min(1, value)), t, im); break;
-      case 'reverbSend': setAP(this.reverbSend.gain, value, t, im); break;
-      case 'delaySend': setAP(this.delaySend.gain, value, t, im); break;
-      // filter changes reach the notes that are already sounding, too
-      case 'cutoff':
-        for (const v of this.voices)
-          setAP(v.filt.detune, 1200 * Math.log2(Math.max(1, value) / Math.max(1, v.cutoffAt)), t, im, 0.01);
-        break;
-      case 'resonance':
-        for (const v of this.voices) setAP(v.filt.Q, value, t, im, 0.01);
-        break;
-      case 'filterType':
-        for (const v of this.voices) if (FILTER_TYPES.includes(value)) v.filt.type = value;
-        break;
-    }
-  }
-
-  _applyLevel(t) {
-    const x = this._cc7 / 127;
-    // drive adds gain; compensate a little so presets stay at similar loudness
-    const driveComp = 1 / (1 + this.params.drive * 1.5);
-    setAP(this.master.gain, 0.9 * x * x * this.params.level * driveComp, t, this._immediate);
+    this.state.voices = this.rack._voices[this.channel] || 0;
   }
 
   _display(t, fn) {
@@ -461,55 +252,14 @@ export class Synth {
     while (i > 0 && q[i - 1].t > t) i--;
     q.splice(i, 0, { t, fn });
   }
-
-  _applyMod(t) {
-    const depth = this.params.lfoPitch + ((this._modValue ?? 0) / 127) * this.params.vibratoDepth;
-    setAP(this.lfoPitchGain.gain, depth, t, this._immediate, 0.015);
-  }
-
-  _applyBend(t) {
-    const raw = this._bendRaw ?? 0;
-    const norm = raw >= 0 ? raw / 8191 : raw / 8192;
-    this.bendSrc.offset.setValueAtTime(norm * this.params.bendRange * 100, t);
-  }
-
-  _release(v, t, fast = false) {
-    if (v.released) return;
-    v.released = true;
-    const rel = fast ? 0.012 : this.params.release;
-    const dt = t - v.t;
-    const g = v.amp.gain;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(v.peakGain * adsrAt(dt, v.a, v.d, v.s), t);
-    g.setTargetAtTime(0, t, rel / 4);
-    // filter envelope release back to the base cutoff
-    const f = v.filt.frequency;
-    const fNow = v.base + (v.peak - v.base) * adsrAt(dt, v.fa, v.fd, v.fs);
-    f.cancelScheduledValues(t);
-    f.setValueAtTime(Math.max(20, fNow), t);
-    f.setTargetAtTime(v.base, t, Math.max(0.005, (fast ? 0.012 : this.params.fRelease) / 4));
-    const end = t + rel * 1.5 + 0.05;
-    for (const o of v.sources) { try { o.stop(end); } catch { /* already stopped */ } }
-  }
-
-  _cleanup(v) {
-    for (const o of v.sources) {
-      try { this.lfoPitchGain.disconnect(o.detune); } catch {}
-      try { this.bendSrc.disconnect(o.detune); } catch {}
-      o.disconnect();
-    }
-    try { this.brightSrc.disconnect(v.filt.detune); } catch {}
-    try { this.lfoFilterGain.disconnect(v.filt.detune); } catch {}
-    v.filt.disconnect();
-    v.amp.disconnect();
-    const i = this.voices.indexOf(v);
-    if (i >= 0) this.voices.splice(i, 1);
-  }
 }
 
 // ---------------------------------------------------------------------------
 // Three synths on MIDI channels 1-3 plus the drum kit on channel 10, all into a
 // shared bus with reverb and delay. Other channels are ignored.
+
+const WORKLET_URL = new URL('./dsp-worklet.js', import.meta.url);
+const WASM_URL = new URL('../engine/dsp.wasm', import.meta.url);
 
 export class SynthRack {
   constructor(ctx, destination = ctx.destination) {
@@ -519,64 +269,59 @@ export class SynthRack {
     this.displayQueue = [];
     this.bpm = 120;
     this.fx = { ...FX_DEFAULTS };
-
-    // master: bus -> limiter -> volume -> out
-    this.bus = ctx.createGain();
-    this.limiter = ctx.createDynamicsCompressor();
-    this.limiter.threshold.value = -10;
-    this.limiter.knee.value = 6;
-    this.limiter.ratio.value = 12;
-    this.limiter.attack.value = 0.003;
-    this.limiter.release.value = 0.15;
+    this._voices = [0, 0, 0];
+    this._out = [];
+    this._pending = [];
+    this._flushQueued = false;
+    this.node = null;
+    // the engine's output; the level meter listens here
     this.masterGain = ctx.createGain();
-    this.bus.connect(this.limiter).connect(this.masterGain).connect(destination);
+    this.masterGain.connect(destination);
 
-    // reverb: convolver with a generated stereo impulse, damped
-    this.revIn = ctx.createGain();
-    this.convolver = ctx.createConvolver();
-    this.revDamp = ctx.createBiquadFilter();
-    this.revDamp.type = 'lowpass';
-    this.revReturn = ctx.createGain();
-    this.revIn.connect(this.convolver).connect(this.revDamp).connect(this.revReturn).connect(this.bus);
-
-    // delay: two lines feeding each other (ping-pong), tone filter in the loop
-    this.delIn = ctx.createGain();
-    this.delayL = ctx.createDelay(4);
-    this.delayR = ctx.createDelay(4);
-    this.fbA = ctx.createGain();
-    this.fbB = ctx.createGain();
-    this.delTone = ctx.createBiquadFilter();
-    this.delTone.type = 'lowpass';
-    this.panL = ctx.createStereoPanner();
-    this.panR = ctx.createStereoPanner();
-    this.delReturn = ctx.createGain();
-    this.delIn.connect(this.delayL);
-    this.delayL.connect(this.delTone).connect(this.fbA).connect(this.delayR);
-    this.delayR.connect(this.fbB).connect(this.delayL);
-    this.delayL.connect(this.panL).connect(this.delReturn);
-    this.delayR.connect(this.panR).connect(this.delReturn);
-    this.delReturn.connect(this.bus);
-
-    const sends = { reverb: this.revIn, delay: this.delIn };
-    this.noise = this._makeNoise(2);
     const def = defaultRackSettings();
-    this.synths = def.synths.map(p => new Synth(ctx, this.bus, { params: p, sends, noise: this.noise }));
+    this.synths = def.synths.map((p, ch) => new Synth(this, ch, p));
     this.presetNames = def.synths.map(p => p.preset);
-
-    // drum kit with its own sends
-    this.kitBus = ctx.createGain();
-    this.kitRev = ctx.createGain();
-    this.kitDel = ctx.createGain();
-    this.kitBus.connect(this.bus);
-    this.kitBus.connect(this.kitRev).connect(this.revIn);
-    this.kitBus.connect(this.kitDel).connect(this.delIn);
-    this.drums = new DrumKit(ctx, this.kitBus);
     this.drumChannel = 9;
-
-    this._immediate = true;
+    this.drums = new DrumKit(ev => this._send(ev), this.drumChannel);
     this.applySettings(def);
     this._applyDelayTime();
-    this._immediate = false;
+    this._send(['snap', 0]);
+    this.ready = this._load();
+  }
+
+  async _load() {
+    const ctx = this.ctx;
+    await ctx.audioWorklet.addModule(`${WORKLET_URL}?v=${Date.now()}`);
+    const wasm = await (await fetch(`${WASM_URL}?v=${Date.now()}`)).arrayBuffer();
+    const node = new AudioWorkletNode(ctx, 'beequencer-dsp', {
+      numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm },
+    });
+    await new Promise((resolve, reject) => {
+      node.port.onmessage = ({ data }) => {
+        if (data.type === 'voices') this._voices = data.voices;
+        else if (data.type === 'ready') resolve();
+        else if (data.type === 'error') { console.error('Sound engine:', data.message); reject(new Error(data.message)); }
+      };
+    });
+    node.connect(this.masterGain);
+    this.node = node;
+    this._flush();
+  }
+
+  // events for the worklet, posted together once per task
+  _send(ev) {
+    this._out.push(ev);
+    if (!this._flushQueued) { this._flushQueued = true; queueMicrotask(() => this._flush()); }
+  }
+
+  _flush() {
+    this._flushQueued = false;
+    if (!this._out.length && !(this.node && this._pending.length)) return;
+    if (!this.node) { this._pending.push(...this._out); this._out = []; return; }
+    const list = this._pending.length ? [...this._pending, ...this._out] : this._out;
+    this._pending = [];
+    this._out = [];
+    this.node.port.postMessage({ list });
   }
 
   addListener(fn) { this.listeners.push(fn); }
@@ -623,6 +368,9 @@ export class SynthRack {
 
   allOff() { for (const s of this.synths) s.allOff(); }
 
+  // Stop: notes and hits already queued for time t or later won't start
+  cancelFrom(t) { this._send(['cut', t]); }
+
   setTempo(bpm) {
     if (!(bpm > 0)) return;
     this.bpm = bpm;
@@ -631,31 +379,12 @@ export class SynthRack {
 
   setFx(name, value) {
     this.fx[name] = value;
-    const t = this.ctx.currentTime, im = this._immediate;
-    switch (name) {
-      case 'reverbSize': this._scheduleImpulse(); break;
-      case 'reverbDamp': setAP(this.revDamp.frequency, value, t, im); break;
-      case 'reverbReturn': setAP(this.revReturn.gain, value, t, im); break;
-      case 'delayDiv': this._applyDelayTime(); break;
-      case 'delayFeedback':
-        setAP(this.fbA.gain, Math.min(0.95, value), t, im);
-        setAP(this.fbB.gain, Math.min(0.95, value), t, im);
-        break;
-      case 'delayTone': setAP(this.delTone.frequency, value, t, im); break;
-      case 'delayReturn': setAP(this.delReturn.gain, value, t, im); break;
-      case 'pingPong':
-        setAP(this.panL.pan, value ? -0.8 : 0, t, im);
-        setAP(this.panR.pan, value ? 0.8 : 0, t, im);
-        break;
-      case 'masterVolume': setAP(this.masterGain.gain, value, t, im); break;
-    }
+    if (name === 'delayDiv') this._applyDelayTime();
+    else if (name in RACK_IDS) this._send(['r', 0, RACK_IDS[name], encode(name, value)]);
   }
 
   setKit(name, value) {
-    const t = this.ctx.currentTime, im = this._immediate;
-    if (name === 'kitVolume') setAP(this.drums.out.gain, value, t, im);
-    if (name === 'kitReverb') setAP(this.kitRev.gain, value, t, im);
-    if (name === 'kitDelay') setAP(this.kitDel.gain, value, t, im);
+    if (name in RACK_IDS) this._send(['r', 0, RACK_IDS[name], value]);
     this[`_${name}`] = value;
   }
 
@@ -678,50 +407,16 @@ export class SynthRack {
       this.presetNames[i] = p.preset || '';
       this.synths[i].ccMap = p.ccMap.map(m => ({ ...m }));
     });
-    this.drums.setParams(s.kit, this._immediate);
+    this.drums.setParams(s.kit);
     for (const k of ['kitVolume', 'kitReverb', 'kitDelay']) this.setKit(k, s[k]);
-    const sizeChanged = s.fx.reverbSize !== this.fx.reverbSize || !this.convolver.buffer;
-    for (const [k, v] of Object.entries(s.fx)) if (k !== 'reverbSize') this.setFx(k, v);
-    this.fx.reverbSize = s.fx.reverbSize;
-    if (sizeChanged) this._buildImpulse();
+    for (const [k, v] of Object.entries(s.fx)) this.setFx(k, v);
   }
 
   // ---- internals ---------------------------------------------------------
 
   _applyDelayTime() {
     const beats = DELAY_DIVS[this.fx.delayDiv] ?? 0.75;
-    const sec = Math.min(3.9, (60 / this.bpm) * beats);
-    const t = this.ctx.currentTime;
-    setAP(this.delayL.delayTime, sec, t, this._immediate, 0.03);
-    setAP(this.delayR.delayTime, sec, t, this._immediate, 0.03);
-  }
-
-  _scheduleImpulse() {
-    clearTimeout(this._irTimer);
-    this._irTimer = setTimeout(() => this._buildImpulse(), 150);
-  }
-
-  _buildImpulse() {
-    const ctx = this.ctx;
-    const seconds = Math.max(0.2, Math.min(10, this.fx.reverbSize));
-    const len = Math.floor(ctx.sampleRate * seconds);
-    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      for (let i = 0; i < len; i++) {
-        const x = i / len;
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, 2.2) * (i < 64 ? i / 64 : 1);
-      }
-    }
-    this.convolver.buffer = buf;
-  }
-
-  _makeNoise(seconds) {
-    const len = Math.floor(this.ctx.sampleRate * seconds);
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    return buf;
+    this._send(['r', 0, RACK_IDS.delayTime, Math.min(3.9, (60 / this.bpm) * beats)]);
   }
 
   _display(t, fn) {

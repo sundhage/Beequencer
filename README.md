@@ -296,14 +296,25 @@ your own preset (kept in the browser, available to all three synths);
 **Delete** removes one of your own presets. The rack starts with Saw Lead, Acid
 Bass and Soft Pad.
 
-**Effects** (shared by all synths and the drums): a reverb (size, damping,
-return), a tempo-synced delay (1/16 to 1/2, dotted and triplet values,
+**Effects** (shared by all synths and the drums): a Freeverb-style reverb
+(size = decay time, damping, return), a tempo-synced delay (1/16 to 1/2, dotted and triplet values,
 feedback, tone, return, ping-pong) and a master volume with a limiter. The drum
 kit has its own reverb and delay sends.
 
 Everything (all three synths with their preset names, drum sends and effects)
 is saved with the pattern. Patterns from before these features load with
 neutral values (no sends, no new modulation), so they sound as they did.
+
+**Sound engine:** the synths, the drum kit and the effects are C++
+(`synth/src/dsp.cpp`), compiled to `web/engine/dsp.wasm` and run in an
+AudioWorklet, the browser's audio thread. Notes and parameter changes reach it
+with their exact time and land on the right sample. The parameters, presets, CC
+mappings and saved patterns are the same as before. The JS side (`synth.js`,
+`drums.js`) keeps the settings for the UI and sends changes to the engine. The
+oscillators are band-limited (PolyBLEP), the filter is a state-variable filter
+(resonance works as before: a peak in dB for low/high-pass, Q for band-pass), the
+reverb is Freeverb, and the master has a limiter. The same C++ could later run
+in a plugin or on hardware.
 
 **MIDI the synths respond to:** velocity (loudness and filter brightness),
 **CC1 mod wheel** (vibrato), **pitch bend** (range adjustable), CC74
@@ -367,6 +378,11 @@ engine/include/hexseq/engine.h   engine API (plain C++17, no deps, no allocation
 engine/src/engine.cpp            engine implementation
 engine/src/wasm_api.cpp          flat C API exported to WebAssembly
 tests/engine_tests.cpp           native tests
+synth/include/hexseq/dsp.h       sound engine API: 3 synths, drum kit, reverb, delay, limiter (no deps, no allocation)
+synth/include/hexseq/dspmath.h   small math library (the wasm build has no libm)
+synth/src/dsp.cpp                sound engine implementation
+synth/src/dsp_wasm.cpp           flat C API exported to WebAssembly (web/js/dsp-worklet.js hosts it)
+tests/dsp_tests.cpp              native tests for the sound engine
 web/                             the app (index.html), JS, CSS, images, wasm
 serve.mjs                        zero-dependency static server
 ```
@@ -395,8 +411,9 @@ cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-WebAssembly. This uses plain clang with `wasm-ld`; Emscripten isn't needed because
-the engine uses no libc:
+WebAssembly (`web/engine/hexseq.wasm` for the sequencer, `web/engine/dsp.wasm`
+for the sound). This uses plain clang with `wasm-ld`; Emscripten isn't needed
+because neither engine uses libc:
 
 - Windows: `winget install LLVM.LLVM`, then `build-wasm.bat`
 - macOS: `brew install llvm lld`, then
