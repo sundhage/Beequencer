@@ -30,6 +30,7 @@
     <label>BPM <input id="bpm" type="number" min="20" max="300" value="120"></label>
     <canvas id="vu" class="vu" width="200" height="26" title="Output level (internal synth), left and right"></canvas>
     <span class="spacer"></span>
+    <button id="showBtn" title="Show mode: play it in 3D (Esc returns)">🎬 Show</button>
     <button id="learn" title="Lessons and demos: learn how Beequencer works">❓ Help</button>
     <button id="settings" title="Seed, playheads, merge and output">⚙ Settings</button>
     <span class="btngroup"><button id="clear" title="Start a new, empty pattern (keeps tempo and synth sounds; Ctrl+Z brings the old one back)">✨ New</button><button id="save" title="Save this creation as a file (Ctrl+S)">💾 Save</button>
@@ -261,6 +262,8 @@
       </div>
     </form>
   </dialog>
+
+  <div id="show" class="show" hidden></div>
 
   <dialog id="exportDialog" class="beatdialog exportdialog">
     <form method="dialog" id="exportForm">

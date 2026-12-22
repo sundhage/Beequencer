@@ -222,6 +222,26 @@ at the bottom switches to the full editor anyway. Add `?play` to the address to
 get the play view on a computer, or `?edit` to skip it on a phone. On an iPhone,
 sound plays even with the silent switch on (iOS 17 and newer).
 
+## Show mode (3D)
+
+**🎬 Show** in the header plays the creation as a 3D light show; a shared link
+opens straight into it (with a big ▶ Play, since browsers only start sound after
+a click). **✎ Edit** or `Esc` goes back to the editor (on phones: to the 2D play
+view); `Space` plays/stops, `F` is full screen. `?show` in the address opens it too.
+
+- The honeycomb becomes neon hex pillars in the colours of their channels, on a
+  faint hex floor; start cells stand taller.
+- Playheads are glowing orbs that hop from cell to cell.
+- Every note fires a rocket from its cell (higher notes fly higher, louder ones
+  burst into more sparks) and the pillar jumps; the kick sends a ring over the
+  floor and nudges the camera, snares and claps spray sparks, the crash showers.
+- Glow (bloom), rims and stars follow the output level and the bass.
+- The camera alternates between a slow orbit over everything and following one
+  playhead at a time.
+
+It's `web/js/show.js`, loaded only when the show opens, on three.js (MIT),
+bundled with the bloom add-ons in `web/vendor/three.js`.
+
 ## Export audio
 
 **⤓ Export** renders the pattern to WAV, offline and much faster than real time,

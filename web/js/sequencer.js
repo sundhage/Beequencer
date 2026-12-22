@@ -1920,6 +1920,12 @@ function setExpProgress(text, f) {
 }
 
 function onKey(e) {
+  if (show?.isOpen()) { // show mode: play/stop, full screen, Esc leaves
+    if (e.key === ' ') { e.preventDefault(); transport.playing ? stop() : play(); }
+    else if (e.key === 'Escape' && !document.fullscreenElement) closeShow();
+    else if (e.key === 'f' || e.key === 'F') show.toggleFullscreen();
+    return;
+  }
   if (PLAY_MODE && e.key !== ' ') return;
   const tag = e.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
@@ -2223,6 +2229,7 @@ async function play() {
   $('play').textContent = '■ Stop';
   document.body.classList.add('playing');
   setStatus('Playing');
+  show?.sync();
   tutor?.notify('play');
 }
 
@@ -2244,8 +2251,10 @@ function schedule() {
       transport.lastEventTime = Math.max(transport.lastEventTime, t);
       if (e.kind === EVENT_MIDI) {
         sendMidi(midiBytes(e), t);
-        if ((e.a & 0xF0) === 0x90 && e.c > 0 && (e.a & 0x0F) === DRUM_CH - 1)
-          visQueue.push({ t, type: 'drum', note: e.b });
+        if ((e.a & 0xF0) === 0x90 && e.c > 0) {
+          if ((e.a & 0x0F) === DRUM_CH - 1) visQueue.push({ t, type: 'drum', note: e.b, vel: e.c });
+          else if (show?.isOpen()) visQueue.push({ t, type: 'note', ch: e.a & 0x0F, note: e.b, vel: e.c });
+        }
       } else if (e.kind === EVENT_ENTER) {
         visQueue.push({ t, type: 'enter', id: e.a, q: e.b, r: e.c, note: e.d, left: e.e, ch: e.f });
       } else if (e.kind === EVENT_END) {
@@ -2300,6 +2309,8 @@ function stop({ finished = false } = {}) {
   setTimeout(() => tutor?.notify('stop'));
   $('play').textContent = '▶ Play';
   document.body.classList.remove('playing');
+  show?.clearPlayheads();
+  show?.sync();
   setStatus(finished ? 'Finished (all playheads ended)' : 'Stopped');
 }
 
@@ -2384,9 +2395,17 @@ function frame() {
   drawMeter();
   while (visQueue.length && visQueue[0].t <= now) {
     const v = visQueue.shift();
-    if (v.type === 'drum') { drumHit(v.note, now); continue; }
-    if (v.type === 'enter') { playheads.set(v.id, { q: v.q, r: v.r, note: v.note, left: v.left, ch: v.ch }); flashCell(v.q, v.r, v.ch + 1); }
-    else playheads.delete(v.id);
+    const inShow = show?.isOpen();
+    if (v.type === 'note') { if (inShow) show.onNote(v.ch, v.note, v.vel); continue; }
+    if (v.type === 'drum') { drumHit(v.note, now); if (inShow) show.onDrum(v.note, v.vel); continue; }
+    if (v.type === 'enter') {
+      playheads.set(v.id, { q: v.q, r: v.r, note: v.note, left: v.left, ch: v.ch });
+      flashCell(v.q, v.r, v.ch + 1);
+      if (inShow) show.onEnter(v);
+    } else {
+      playheads.delete(v.id);
+      if (inShow) show.onEnd(v.id);
+    }
     playheadsDirty = true;
   }
   if (playheadsDirty) { renderPlayheads(); playheadsDirty = false; }
@@ -2641,9 +2660,53 @@ function setupPlayView() {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Show mode (show.js, loaded when first opened): the creation in 3D. Shared
+// links open in it; ✎ Edit (or Esc) goes back to the editor.
+
+let show = null, showAnalyser = null;
+async function openShow() {
+  if (!show) {
+    setStatus('Loading show mode…');
+    const { createShow } = await import('./show.js');
+    show = createShow({
+      root: $('show'),
+      getCells: () => state.cells.values(),
+      cellColor: c => {
+        const chs = [...(reach.get(key(c.q, c.r)) || [])].sort((a, b) => a - b);
+        return chs.length ? edgeColor(chs.includes(DRUM_CH) ? DRUM_CH : chs[0]) : '#6b6157';
+      },
+      getAnalyser: () => {
+        if (!audioCtx || !rack || state.output !== 'internal') return null;
+        if (!showAnalyser) {
+          showAnalyser = audioCtx.createAnalyser();
+          showAnalyser.fftSize = 1024;
+          showAnalyser.smoothingTimeConstant = 0.6;
+          rack.masterGain.connect(showAnalyser);
+        }
+        return showAnalyser;
+      },
+      isPlaying: () => transport.playing || transport.starting,
+      onPlayStop: () => { if (transport.playing) stop(); else play().then(() => show.sync()); show.sync(); },
+      onExit: closeShow,
+      exitLabel: PLAY_MODE ? '⬡ 2D view' : '✎ Edit',
+      getTitle: () => state.title,
+    });
+    setStatus('');
+  }
+  computeReach();
+  show.open();
+  document.body.classList.add('showing');
+}
+function closeShow() {
+  show?.close();
+  document.body.classList.remove('showing');
+  playheadsDirty = true;
+}
+
 // Small debug hook for the browser console (and tests)
 window.beequencer = window.hexseq = {
-  get audioCtx() { return audioCtx; }, get rack() { return rack; }, get tutor() { return tutor; }, transport, state,
+  get audioCtx() { return audioCtx; }, get rack() { return rack; }, get tutor() { return tutor; }, get show() { return show; }, transport, state,
 };
 
 async function boot() {
@@ -2661,7 +2724,9 @@ async function boot() {
   requestAnimationFrame(frame);
   setTimeout(prefetchSoundEngine, 3000);
   if (PLAY_MODE) setupPlayView();
-  await openSharedFromUrl();
+  $('showBtn').addEventListener('click', openShow);
+  const shared = await openSharedFromUrl();
+  if (shared || urlParams.has('show')) openShow().catch(err => setStatus(`Show mode failed: ${err.message}`));
   try {
     engine = await loadEngine();
     engine.sync(state.cells.values(), state);
