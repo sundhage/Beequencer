@@ -1,4 +1,5 @@
 import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
+import { simulate, renderExport, encodeWav, makeZip, fmtDuration, ticksToSec, MAX_MINUTES } from './export.js';
 import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, prefetchSoundEngine } from './synth.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
 import { voiceForNote } from './drums.js';
@@ -1616,6 +1617,17 @@ function bindPanel() {
 
   // pattern
   $('save').addEventListener('click', savePattern);
+  $('export').addEventListener('click', openExportDialog);
+  $('exportForm').addEventListener('submit', e => {
+    if (e.submitter?.value !== 'export') { if (exporting) e.preventDefault(); return; }
+    e.preventDefault();
+    runExport();
+  });
+  $('exportDialog').addEventListener('cancel', e => { if (exporting) e.preventDefault(); });
+  for (const id of ['expTime', 'expBars']) $(id).addEventListener('focus', () => {
+    document.querySelector(`input[name=expLen][value=${id === 'expTime' ? 'time' : 'bars'}]`).checked = true;
+  });
+  $('expBars').addEventListener('input', updateBarsHint);
   $('saveForm').addEventListener('submit', e => {
     if (e.submitter?.value !== 'save') return;
     const name = cleanFileName($('saveName').value);
@@ -1767,16 +1779,144 @@ async function savePattern() {
 function downloadPattern(name) {
   state.title = name;
   saveLocal();
-  const blob = new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' });
+  downloadBlob(`${name}.json`, new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' }));
+  setStatus(`Saved "${name}.json" to your downloads`);
+}
+
+function downloadBlob(fileName, blob) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${name}.json`;
+  a.download = fileName;
   a.hidden = true;
   document.body.appendChild(a); // Firefox needs the link in the page
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  setStatus(`Saved "${name}.json" to your downloads`);
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// ---------------------------------------------------------------------------
+// Export audio (see export.js): a mix or stems, until the end of the pattern
+// (when its playheads all end) or for a set time or number of bars.
+
+let exporting = false;
+let exportSim = null; // the length check for the dialog
+
+async function openExportDialog() {
+  if (exporting) { $('exportDialog').showModal(); return; }
+  exportSim = null;
+  $('expProgress').hidden = true;
+  $('expGo').disabled = true;
+  $('expEndLab').hidden = true;
+  $('expLenInfo').textContent = 'Checking the length…';
+  const random = [...state.cells.values()].some(c => c.mode === 'random' && c.exits.filter(Boolean).length > 1);
+  $('expNote').textContent = random ? `Random exits play as with seed ${state.seed} (⚙ Settings), like the next Play without 🎲.` : '';
+  updateBarsHint();
+  $('exportDialog').showModal();
+  try {
+    if (!engine) throw new Error('the engine is still loading');
+    const sim = await simulate(state.cells.values(), state);
+    exportSim = sim;
+    if (!sim.channels.length) {
+      $('expLenInfo').textContent = 'Nothing to export: no start cell plays anything yet.';
+      return;
+    }
+    if (sim.ended) {
+      const len = fmtDuration(ticksToSec(sim.endTick, state.bpm, sim.ppq));
+      $('expEndLab').hidden = false;
+      $('expEndTime').textContent = `(${len})`;
+      $('expLenInfo').textContent = `This pattern ends by itself after ${len}.`;
+      document.querySelector('input[name=expLen][value=end]').checked = true;
+    } else {
+      $('expLenInfo').textContent = `This pattern loops (no end within ${MAX_MINUTES} minutes): choose how much to export.`;
+      if (document.querySelector('input[name=expLen]:checked')?.value !== 'bars')
+        document.querySelector('input[name=expLen][value=time]').checked = true;
+    }
+    $('expGo').disabled = false;
+  } catch (err) {
+    $('expLenInfo').textContent = `Couldn't check the length: ${err.message}`;
+  }
+}
+
+function updateBarsHint() {
+  const bars = Math.max(1, Math.min(999, parseInt($('expBars').value, 10) || 1));
+  $('expBarsHint').textContent = `4/4 at ${state.bpm} BPM = ${fmtDuration(bars * 4 * 60 / state.bpm)}`;
+}
+
+const parseTime = s => {
+  const m = String(s).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);
+  return m ? (parseInt(m[1] || '0', 10) * 60 + parseFloat(m[2])) : NaN;
+};
+
+async function pickSaveTarget(fileName, description, mime, ext) {
+  if (!window.showSaveFilePicker) return null;
+  try {
+    return await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description, accept: { [mime]: [ext] } }] });
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    return null; // not available here: download instead
+  }
+}
+
+async function runExport() {
+  if (exporting || !exportSim) return;
+  const what = document.querySelector('input[name=expWhat]:checked').value;
+  const len = document.querySelector('input[name=expLen]:checked')?.value || 'time';
+  const ppq = exportSim.ppq;
+  let limitTick = Infinity;
+  if (len === 'time') {
+    const sec = parseTime($('expTime').value);
+    if (!(sec > 0) || sec > MAX_MINUTES * 60) { setExpProgress(`Enter a time like 1:30 (up to ${MAX_MINUTES} minutes).`); $('expTime').focus(); return; }
+    limitTick = Math.round(sec * state.bpm / 60 * ppq);
+  } else if (len === 'bars') {
+    limitTick = Math.max(1, Math.min(999, parseInt($('expBars').value, 10) || 1)) * 4 * ppq;
+  } else if (!exportSim.ended) return;
+  const format = $('expFormat').value, rate = +$('expRate').value;
+  const base = cleanFileName(state.title) || 'Beequencer';
+  const stems = what === 'stems';
+  const fileName = stems ? `${base} stems.zip` : `${base}.wav`;
+  // the save dialog needs the click, so it comes before the rendering
+  let handle = null;
+  try {
+    handle = await pickSaveTarget(fileName, stems ? 'Zip archive' : 'WAV audio', stems ? 'application/zip' : 'audio/wav', stems ? '.zip' : '.wav');
+  } catch { return; } // cancelled
+  exporting = true;
+  const controls = [...$('exportForm').querySelectorAll('input, select, #expGo')];
+  controls.forEach(c => { c.disabled = true; });
+  $('expProgress').hidden = false;
+  try {
+    const t0 = performance.now();
+    const results = await renderExport({
+      cells: [...state.cells.values()], settings: state.synthSettings, seq: state, mode: what, limitTick,
+      ringOut: $('expRing').checked, sampleRate: rate,
+      onProgress: (f, label) => setExpProgress(`Rendering ${label}… ${Math.round(f * 100)}%`, f),
+    });
+    setExpProgress('Writing the file…', 1);
+    let blob;
+    if (stems) blob = makeZip(results.map(r => ({ name: `${base} - ${r.name}.wav`, data: encodeWav(r, format) })));
+    else blob = new Blob([encodeWav(results[0], format)], { type: 'audio/wav' });
+    if (handle) {
+      const w = await handle.createWritable();
+      await w.write(blob);
+      await w.close();
+    } else downloadBlob(fileName, blob);
+    const peak = Math.max(...results.map(r => r.peak));
+    const clipped = peak > 1 && format !== '32f';
+    const dur = fmtDuration(results[0].left.length / rate);
+    $('exportDialog').close();
+    setStatus(`Exported "${handle?.name || fileName}" (${dur}, ${((performance.now() - t0) / 1000).toFixed(1)} s to render)` +
+      (clipped ? ` · peaks went ${(20 * Math.log10(peak)).toFixed(1)} dB over and were clipped: 32-bit float keeps them` : ''));
+  } catch (err) {
+    setExpProgress(`Export failed: ${err.message}`);
+  } finally {
+    exporting = false;
+    controls.forEach(c => { c.disabled = false; });
+  }
+}
+
+function setExpProgress(text, f) {
+  $('expProgress').hidden = false;
+  $('expProgText').textContent = text;
+  if (f !== undefined) $('expBar').value = f;
 }
 
 function onKey(e) {

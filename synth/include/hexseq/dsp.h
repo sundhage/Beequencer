@@ -39,6 +39,7 @@ enum RackParam : int {
     R_REVSIZE, R_REVDAMP, R_REVRETURN,
     R_DELAYTIME, R_DELAYFB, R_DELAYTONE, R_DELAYRETURN, R_PINGPONG,
     R_MASTER, R_KITVOLUME, R_KITREVERB, R_KITDELAY,
+    R_LIMITER,          // 1 = master limiter on (default), 0 = off (stems: same level, no limiting)
     R_COUNT
 };
 
@@ -212,6 +213,7 @@ class Limiter {
 public:
     void init(float sr);
     void process(int n, float* l, float* r);
+    float makeupGain() const { return makeup; }
 private:
     float sr = 48000, env = 0, attC = 0, relC = 0, makeup = 1;
 };
@@ -234,6 +236,7 @@ private:
     Delay delay;
     Limiter limiter;
     float sr = 48000;
+    bool limiterOn = true;
     Smooth revReturn, master, kitVolume, kitReverb, kitDelay;
     float busL[kMaxBlock], busR[kMaxBlock], revL[kMaxBlock], revR[kMaxBlock], delL[kMaxBlock], delR[kMaxBlock];
     float kitL[kMaxBlock], kitR[kMaxBlock], wetL[kMaxBlock], wetR[kMaxBlock];

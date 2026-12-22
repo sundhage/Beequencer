@@ -140,7 +140,7 @@ export function normalizeCCMap(list) {
 const SYNTH_IDS = new Map(Object.keys(DEFAULT_PARAMS).map((k, i) => [k, i]));
 const RACK_IDS = {
   reverbSize: 0, reverbDamp: 1, reverbReturn: 2, delayTime: 3, delayFeedback: 4, delayTone: 5,
-  delayReturn: 6, pingPong: 7, masterVolume: 8, kitVolume: 9, kitReverb: 10, kitDelay: 11,
+  delayReturn: 6, pingPong: 7, masterVolume: 8, kitVolume: 9, kitReverb: 10, kitDelay: 11, limiter: 12,
 };
 const MENUS = { wave: WAVES, wave2: WAVES, filterType: FILTER_TYPES, lfoShape: LFO_SHAPES };
 function encode(key, v) {
@@ -280,6 +280,7 @@ export class SynthRack {
     this._out = [];
     this._pending = [];
     this._flushQueued = false;
+    this._pongs = new Map();
     this.node = null;
     // the engine's output; the level meter listens here
     this.masterGain = ctx.createGain();
@@ -311,6 +312,7 @@ export class SynthRack {
       node.port.onmessage = ({ data }) => {
         if (data.type === 'voices') this._voices = data.voices;
         else if (data.type === 'ready') resolve();
+        else if (data.type === 'pong') { this._pongs.get(data.id)?.(); this._pongs.delete(data.id); }
         else if (data.type === 'error') { console.error('Sound engine:', data.message); reject(new Error(data.message)); }
       };
     });
@@ -378,6 +380,19 @@ export class SynthRack {
   }
 
   allOff() { for (const s of this.synths) s.allOff(); }
+
+  // Resolves once the engine has received everything sent so far (offline rendering)
+  async flushed() {
+    await this.ready;
+    const id = Math.random();
+    const done = new Promise(resolve => this._pongs.set(id, resolve));
+    this._send(['ping', id]);
+    this._flush();
+    return done;
+  }
+
+  // Master limiter on/off (stems are exported without it, at the same level)
+  setLimiter(on) { this._send(['r', 0, RACK_IDS.limiter, on ? 1 : 0]); }
 
   // Stop: notes and hits already queued for time t or later won't start
   cancelFrom(t) { this._send(['cut', t]); }

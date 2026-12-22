@@ -222,6 +222,26 @@ at the bottom switches to the full editor anyway. Add `?play` to the address to
 get the play view on a computer, or `?edit` to skip it on a phone. On an iPhone,
 sound plays even with the silent switch on (iOS 17 and newer).
 
+## Export audio
+
+**⤓ Export** renders the pattern to WAV, offline and much faster than real time,
+through the same engines as Play (same seed, same sounds):
+
+- **Mix**: one stereo file, through the master limiter.
+- **Stems**: one file per synth and the drums (only those that play), all the same
+  length so they line up in a DAW, in a .zip. Stems skip the master limiter but
+  keep its gain, so they sit at the same level as the mix.
+- **Length**: before exporting, the pattern is run through silently. If all its
+  playheads end, **Until the end (m:ss)** is offered; if it loops, pick a **time**
+  (m:ss) or a number of **bars** (4/4 at the current tempo). Playback is cut there
+  (note-offs), and with **Let the sound ring out** the releases, reverb and delay
+  tails follow until they fade below −80 dB.
+- WAV 16-bit, 24-bit or 32-bit float, 44.1 or 48 kHz. Chrome and Edge ask where
+  to save first; other browsers download the file. If peaks go over 0 dB in a
+  16/24-bit file, the status line says by how much (32-bit float keeps them).
+
+The code is in `web/js/export.js`.
+
 ## Install as an app
 
 Beequencer can be installed and then runs in its own window with its own icon:

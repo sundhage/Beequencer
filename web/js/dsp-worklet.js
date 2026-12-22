@@ -8,6 +8,7 @@
 //   'r' rack param (id, value)           'd' drum param (drum, slot, value)
 //   'snap' smoothed values jump to their targets    'off' all notes off (fast)
 //   'cut' drop the queued note-ons from this time on (Stop)
+//   'ping' (id in the time slot): answered with 'pong' once everything before it has arrived
 
 class BeequencerDsp extends AudioWorkletProcessor {
   constructor(options) {
@@ -18,6 +19,7 @@ class BeequencerDsp extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => {
       if (!data.list) return;
       for (const ev of data.list) {
+        if (ev[0] === 'ping') { this.port.postMessage({ type: 'pong', id: ev[1] }); continue; }
         if (ev[0] === 'cut') this.queue = this.queue.filter(q => !(q[0] === 'm' && (q[2] & 0xF0) === 0x90 && q[1] >= ev[1]));
         else this.insert(ev);
       }

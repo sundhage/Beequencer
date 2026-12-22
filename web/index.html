@@ -35,6 +35,7 @@
     <span class="btngroup"><button id="clear" title="Start a new, empty pattern (keeps tempo and synth sounds; Ctrl+Z brings the old one back)">✨ New</button><button id="save" title="Save this creation as a file (Ctrl+S)">💾 Save</button>
     <button id="load" title="Open a JSON file saved earlier">📂 Load</button>
     <input id="loadFile" type="file" accept=".json,application/json" hidden>
+    <button id="export" title="Export audio: a mix or stems as WAV">⤓ Export</button>
     <button id="share" title="Get a link to this creation">🔗 Share</button></span>
   </header>
 
@@ -257,6 +258,41 @@
       <div class="row saverow">
         <button value="cancel" formnovalidate>Cancel</button>
         <button value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="exportDialog" class="beatdialog exportdialog">
+    <form method="dialog" id="exportForm">
+      <div class="beathead">
+        <h2>⤓ Export audio</h2>
+        <button value="cancel" class="x" title="Close (Esc)" formnovalidate>×</button>
+      </div>
+      <div class="setrows">
+        <label>What</label>
+        <div class="explist">
+          <label class="check"><input type="radio" name="expWhat" value="mix" checked> Mix <span class="hint">one stereo file</span></label>
+          <label class="check"><input type="radio" name="expWhat" value="stems"> Stems <span class="hint">a file per synth and the drums, in a .zip</span></label>
+        </div>
+        <label>Length</label>
+        <div class="explist">
+          <span id="expLenInfo" class="hint small">Checking the length…</span>
+          <label class="check" id="expEndLab"><input type="radio" name="expLen" value="end"> Until the end <b id="expEndTime"></b></label>
+          <label class="check"><input type="radio" name="expLen" value="time"> Time <input id="expTime" type="text" value="1:00" size="6" spellcheck="false"> <span class="hint">m:ss</span></label>
+          <label class="check"><input type="radio" name="expLen" value="bars"> Bars <input id="expBars" type="number" min="1" max="999" value="16"> <span id="expBarsHint" class="hint"></span></label>
+          <label class="check"><input id="expRing" type="checkbox" checked> Let the sound ring out after the end</label>
+        </div>
+        <label>Format</label>
+        <div>
+          <select id="expFormat"><option value="24">WAV 24-bit</option><option value="16">WAV 16-bit</option><option value="32f">WAV 32-bit float</option></select>
+          <select id="expRate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option></select>
+        </div>
+      </div>
+      <p id="expNote" class="hint small"></p>
+      <div id="expProgress" class="expprogress" hidden><progress id="expBar" max="1" value="0"></progress><span id="expProgText" class="hint small"></span></div>
+      <div class="row saverow">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="export" id="expGo" class="primary">Export</button>
       </div>
     </form>
   </dialog>

@@ -792,6 +792,7 @@ void Rack::init(float sampleRate)
     limiter.init(sr);
     setTau(revReturn, 0.02f, sr); setTau(master, 0.02f, sr);
     setTau(kitVolume, 0.02f, sr); setTau(kitReverb, 0.02f, sr); setTau(kitDelay, 0.02f, sr);
+    limiterOn = true;
     revReturn.set(0.8f); master.set(0.9f); kitVolume.set(0.8f); kitReverb.set(0.08f); kitDelay.set(0.f);
 }
 
@@ -817,6 +818,7 @@ void Rack::setRackParam(int id, float v)
         case R_KITVOLUME: kitVolume.to(v); break;
         case R_KITREVERB: kitReverb.to(v); break;
         case R_KITDELAY: kitDelay.to(v); break;
+        case R_LIMITER: limiterOn = v >= 0.5f; break;
         default: break;
     }
 }
@@ -872,7 +874,8 @@ void Rack::render(int n, float* outL, float* outR)
     for (int i = 0; i < n; ++i) { const float rr = revReturn.step(); busL[i] += wetL[i] * rr; busR[i] += wetR[i] * rr; }
     delay.process(n, delL, delR, wetL, wetR);
     for (int i = 0; i < n; ++i) { busL[i] += wetL[i]; busR[i] += wetR[i]; }
-    limiter.process(n, busL, busR);
+    if (limiterOn) limiter.process(n, busL, busR);
+    else { const float g = limiter.makeupGain(); for (int i = 0; i < n; ++i) { busL[i] *= g; busR[i] *= g; } }
     for (int i = 0; i < n; ++i) {
         const float m = master.step();
         outL[i] = busL[i] * m;
