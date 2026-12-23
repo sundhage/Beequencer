@@ -419,12 +419,22 @@ brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
 - Exits are stored as directions, so a moved or copied group keeps its internal
   connections. Exits from other cells into the old position stay, dimmed.
 - With several cells selected, the panel edits the outlined (primary) cell;
-  `↑`/`↓`, `R` and `Del` act on all selected cells.
+  pitch and length keys, `.`/`,`, `R` and `Del` act on all selected cells.
 - Previews while editing play only for start cells and static notes. A relative
   cell's pitch depends on the path leading to it.
 - `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) undo/redo all cell edits.
-- Other keys: `↑`/`↓` pitch (scale steps; Shift = ±5; static notes ±1/±12),
-  `R` rest, `S` start cell, `Del` delete, `Space` play/stop, `Esc` deselect.
+- Keyboard editing:
+  - `←` `→` `↑` `↓` select the next cell that way (`↑`/`↓` zigzag NE/NW and
+    SE/SW so you stay in a column).
+  - `Ctrl` + arrow (with one cell selected): a copy of the cell in the empty hex
+    that way, with an exit to it, and selected, so repeating draws a chain. The
+    copy of a fork cell cycles; the copy is never a start cell.
+  - `Shift+↑`/`↓` pitch (scale steps or the static note; with `Alt`: ±5 steps or
+    an octave), `Shift+←`/`→` length (one note value; ms cells ±10 ms).
+  - `,` relative ↔ static pitch, `.` (or `R`) rest, `H` hold, `Shift+E` cycle ↔
+    fork (one selected cell only), `S` start cell, `Del` delete, `Space`
+    play/stop, `Esc` deselect.
+- A cell made by dragging from another always cycles, even if that one forks.
 - Double-click a parameter slider to reset it.
 - Patterns autosave to the browser; **💾 Save / 📂 Load** in the header (next to 🔗 Share) for JSON files.
   **Save** (or `Ctrl+S`) asks for a name: in Chrome and Edge with the system's

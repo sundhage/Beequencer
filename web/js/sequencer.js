@@ -1115,6 +1115,7 @@ function toggleExitByDrag(q1, r1, q2, r2) {
     if (state.cells.size >= MAX_CELLS) { setStatus(`The grid is full (${MAX_CELLS} cells).`); return; }
     const cell = newCell(q2, r2, src);
     cell.exits = [false, false, false, false, false, false];
+    cell.mode = 'cycle'; // a new cell in a chain always cycles (forks are made on purpose)
     state.cells.set(k2, cell);
     src.exits[d] = true;
     selectOnly(k2);
@@ -1919,6 +1920,59 @@ function setExpProgress(text, f) {
   if (f !== undefined) $('expBar').value = f;
 }
 
+// ---------------------------------------------------------------------------
+// Arrow keys on the hex grid: ←/→ go W/E; ↑/↓ zigzag (NE/NW, SE/SW by row) so
+// a column stays a column.
+
+const ARROWS = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1 };
+function arrowDir(keyName, r) {
+  const odd = ((r % 2) + 2) % 2 === 1;
+  switch (keyName) {
+    case 'ArrowRight': return 0;               // E
+    case 'ArrowLeft': return 3;                // W
+    case 'ArrowUp': return odd ? 2 : 1;        // NW / NE
+    default: return odd ? 4 : 5;               // SW / SE
+  }
+}
+
+// ←→↑↓: select the nearest cell that way (looking up to 16 hexes along)
+function moveSelectionByKey(keyName) {
+  const c = selectedCell();
+  if (!c) return;
+  let q = c.q, r = c.r;
+  for (let i = 0; i < 16; i++) {
+    [q, r] = H.neighbor(q, r, arrowDir(keyName, r));
+    const k = key(q, r);
+    if (state.cells.has(k)) { selectOnly(k); commit(); return; }
+  }
+  setStatus('No cell that way');
+}
+
+// Ctrl+←→↑↓: with one cell selected, a copy of it in the empty hex that way,
+// with an exit to it (a fork's copy cycles); the copy gets selected, so
+// repeating draws a chain
+function growByKey(keyName) {
+  if (state.selection.size !== 1) { setStatus('Select one cell to grow from'); return; }
+  const src = selectedCell();
+  if (!src) return;
+  const d = arrowDir(keyName, src.r);
+  const [q, r] = H.neighbor(src.q, src.r, d);
+  const k = key(q, r);
+  if (state.cells.has(k)) { setStatus('There is already a cell there'); return; }
+  if (state.cells.size >= MAX_CELLS) { setStatus(`The grid is full (${MAX_CELLS} cells).`); return; }
+  const cell = { ...JSON.parse(JSON.stringify(src)), q, r, start: false };
+  cell.exits = [false, false, false, false, false, false];
+  cell.order = [];
+  cell.repeats = [1, 1, 1, 1, 1, 1];
+  if (cell.mode === 'fork') cell.mode = 'cycle';
+  state.cells.set(k, cell);
+  src.exits[d] = true;
+  selectOnly(k);
+  commit();
+  preview(cell);
+  setStatus(`New cell ${H.DIR_NAMES[d]} of ${src.q}, ${src.r}`);
+}
+
 function onKey(e) {
   if (show?.isOpen()) { // show mode: play/stop, full screen, Esc leaves
     if (e.key === ' ') { e.preventDefault(); transport.playing ? stop() : play(); }
@@ -1933,6 +1987,7 @@ function onKey(e) {
     return;
   }
   if (e.ctrlKey || e.metaKey) {
+    if (ARROWS[e.key]) { e.preventDefault(); growByKey(e.key); return; }
     // Ctrl+C / X / V are handled by the copy/cut/paste events
     switch (e.key.toLowerCase()) {
       case 'z': e.preventDefault(); e.shiftKey ? redo() : undo(); break;
@@ -1959,19 +2014,64 @@ function onKey(e) {
   const c = selectedCell();
   if (!c) return;
   if (/^[1-7]$/.test(e.key) && isDrumCell(c)) { toggleDrum(c, DRUM_IDS[+e.key - 1]); return; }
+  if (ARROWS[e.key] && !e.shiftKey) { e.preventDefault(); moveSelectionByKey(e.key); return; }
   switch (e.key) {
     case 'ArrowUp':
     case 'ArrowDown': {
+      // Shift+↑/↓: pitch of every selected cell (scale steps or the static note);
+      // Shift+Alt: an octave (static) or 5 steps
       e.preventDefault();
-      const step = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 12 : 1);
-      // changes each cell's pitch value: scale steps or the static note
+      const dir = e.key === 'ArrowUp' ? 1 : -1;
       for (const cell of selectedCells()) {
-        if (cell.pitch === 'abs') cell.note = Math.min(127, Math.max(0, cell.note + step));
-        else cell.step = Math.min(24, Math.max(-24, cell.step + (e.shiftKey ? Math.sign(step) * 5 : step)));
+        if (isDrumCell(cell)) continue;
+        if (cell.pitch === 'abs') cell.note = Math.min(127, Math.max(0, cell.note + dir * (e.altKey ? 12 : 1)));
+        else cell.step = Math.min(24, Math.max(-24, cell.step + dir * (e.altKey ? 5 : 1)));
         cell.rest = false;
         cell.hold = false;
       }
       commit(); preview(c);
+      break;
+    }
+    case 'ArrowLeft':
+    case 'ArrowRight': {
+      // Shift+←/→: length of every selected cell, one note value at a time
+      // (cells in ms change by 10 ms)
+      e.preventDefault();
+      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      for (const cell of selectedCells()) {
+        if (cell.durMode === 'time') cell.durMs = Math.min(60000, Math.max(5, (cell.durMs ?? 250) + dir * 10));
+        else if (cell.durMode === 'rel') cell.durRel = Math.min(10000, Math.max(-10000, (cell.durRel ?? 0) + dir * 10));
+        else {
+          let i = DURATIONS.findIndex(d => d[1] >= cell.dur);
+          if (i < 0) i = DURATIONS.length - 1;
+          else if (DURATIONS[i][1] !== cell.dur && dir < 0) i++; // between two values: the lower one is one step down
+          cell.dur = DURATIONS[Math.min(DURATIONS.length - 1, Math.max(0, i + dir))][1];
+        }
+      }
+      setStatus(`Length ${cellDurLabel(c)}`);
+      commit();
+      break;
+    }
+    case '.': {
+      const rest = !c.rest;
+      for (const cell of selectedCells()) { cell.rest = rest; if (rest) cell.hold = false; }
+      commit();
+      break;
+    }
+    case ',': {
+      // relative <-> static pitch
+      const pitch = c.pitch === 'abs' ? 'rel' : 'abs';
+      for (const cell of selectedCells()) if (!isDrumCell(cell)) cell.pitch = pitch;
+      setStatus(pitch === 'abs' ? 'Static note' : 'Relative step');
+      commit(); preview(c);
+      break;
+    }
+    case 'E': {
+      // Shift+E: cycle <-> fork, for one selected cell only
+      if (!e.shiftKey || state.selection.size !== 1) break;
+      c.mode = c.mode === 'fork' ? 'cycle' : 'fork';
+      setStatus(c.mode === 'fork' ? 'Fork: all exits at once' : 'Cycle: exits take turns');
+      commit();
       break;
     }
     case 'r': case 'R': {

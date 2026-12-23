@@ -158,7 +158,7 @@ function lessons(api) {
           check: ctx => ctx.plays > 0,
         },
         {
-          text: 'Change a note: select one of the static cells and press <b>↑</b> or <b>↓</b> (a semitone each), or type a MIDI note number. The note name is shown next to it.',
+          text: 'Change a note: select one of the static cells and press <b>Shift+↑</b> or <b>Shift+↓</b> (a semitone each), or type a MIDI note number. The note name is shown next to it.',
           target: '#absRow',
           panel: true,
           check: ctx => [[1, 0, 60], [1, 1, 64], [0, 1, 62]].some(([q, r, n]) => ctx.cell(q, r)?.pitch === 'abs' && ctx.cell(q, r)?.note !== n),
@@ -185,7 +185,7 @@ function lessons(api) {
           check: ctx => ctx.plays > 0,
         },
         {
-          text: 'Select the <b>start cell</b> and change its note, for example with <b>↑</b> a few times. Play it: the whole melody moves along, because every step starts from the note before it.',
+          text: 'Select the <b>start cell</b> and change its note, for example with <b>Shift+↑</b> a few times. Play it: the whole melody moves along, because every step starts from the note before it.',
           target: '#absRow',
           panel: true,
           check: ctx => { const s = ctx.cell(0, 0); return !!s && s.note !== 57 && ctx.plays > 0; },
