@@ -243,8 +243,10 @@ view); `Space` plays/stops, `F` is full screen. `?show` in the address opens it 
   and along the curtain) adds folds; the level sets how bright and tall it is; a
   silent source fades out. The sound engine
   has an extra mono output per source for this (`dsp_source` in the wasm).
-- The camera cycles between a slow orbit over everything, following one playhead
-  at a time, and a low view across the honeycomb up at the aurora.
+- The camera always looks at the honeycomb, from low enough that the horizon and
+  the aurora fill the background. It takes turns between a slow orbit, following
+  one playhead, and a low view from just outside the grid; target, distance,
+  height and turning speed all glide, so every move eases in and out.
 
 It's `web/js/show.js`, loaded only when the show opens, on three.js (MIT),
 bundled with the bloom add-ons in `web/vendor/three.js`.
@@ -278,7 +280,9 @@ Install page as app**); on an iPhone, Safari **Share → Add to Home Screen**; o
 Mac, Safari **File → Add to Dock**. It is still the live site, so updates arrive
 by themselves. After one visit it also opens and plays offline: a small service
 worker (`web/sw.js`) keeps a copy of every file, but always fetches the latest
-version first when online (it isn't used on localhost). The manifest is
+version first when online, asking the server past the browser's cache (it isn't
+used on localhost). When a new version has been installed in the background, a
+**Reload** box appears. The manifest is
 `web/manifest.webmanifest`, the icons are in `web/img/`.
 
 ## Run it

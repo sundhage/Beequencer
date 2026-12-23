@@ -2657,6 +2657,11 @@ async function copyShareLink() {
   $('shareCopy').textContent = 'Copied!';
 }
 
+// a new version of the app was installed in the background (index.html)
+window.addEventListener('beequencer-update', () => {
+  showToast('A new version of Beequencer is ready.', 'Reload', () => { saveLocal(); location.reload(); });
+});
+
 function showToast(text, actionLabel, action) {
   $('toastText').textContent = text;
   $('toastAction').hidden = !actionLabel;

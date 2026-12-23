@@ -19,7 +19,13 @@
   <script data-goatcounter="https://sundhage.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   <script>
     // offline copy (web/sw.js); not on localhost, so local edits are never cached
-    if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js');
+    if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) {
+      // updateViaCache 'none': the browser checks sw.js itself past its cache, on every start
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+      // a new version took over: offer to reload (sequencer.js shows it)
+      const had = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) window.dispatchEvent(new Event('beequencer-update')); });
+    }
   </script>
 </head>
 <body>

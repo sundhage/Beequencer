@@ -453,7 +453,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
   let now = performance.now() / 1000, last = now, raf = 0, open = false;
   let level = 0, bass = 0, kick = 0, floorPulse = 0, prevBass = 0;
   const freq = new Uint8Array(256), wave = new Float32Array(512);
-  const camState = { init: false, pos: new Vector3(), look: new Vector3(), az: 0.6, mode: 'overview', until: 0, focus: null };
+  const camState = { init: false, az: 0.6, mode: 'overview', until: 0, focus: null, step: -1 };
 
   function audioLevels(dt) {
     const an = getAnalyser();
@@ -475,69 +475,58 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     bass += (b - bass) * k;
   }
 
+  // The camera always looks at the honeycomb, from low enough that the horizon
+  // and the aurora fill the background. Three moods take turns: a slow orbit,
+  // following one playhead, and a low view from just outside the grid. Target,
+  // distance, height and turning speed all glide to their new values (so every
+  // move eases in and out) and the camera follows from those.
   function direct(dt) {
     const alive = [...orbs.values()].filter(o => o.dying < 0);
     const s = camState;
     if (now > s.until || (s.mode === 'follow' && (!s.focus || s.focus.dying >= 0))) {
-      // overview -> follow a playhead -> overview -> sky (looking up at the aurora) -> ...
-      const next = s.mode === 'overview' ? (s.skyNext ? 'sky' : 'follow') : 'overview';
-      if (s.mode === 'overview') s.skyNext = !s.skyNext;
-      if (next === 'follow' && alive.length) {
-        s.mode = 'follow';
-        s.focus = alive[Math.floor(Math.random() * alive.length)];
-        s.until = now + 6 + Math.random() * 4;
-      } else if (next === 'sky') {
-        s.mode = 'sky';
-        s.focus = null;
-        s.until = now + 8 + Math.random() * 4;
-      } else {
-        s.mode = 'overview';
-        s.focus = null;
-        s.until = now + 7 + Math.random() * 5;
-      }
+      const order = ['overview', 'follow', 'overview', 'low'];
+      s.step = ((s.step ?? -1) + 1) % order.length;
+      let next = order[s.step];
+      if (next === 'follow' && !alive.length) next = 'low';
+      s.mode = next;
+      s.focus = next === 'follow' ? alive[Math.floor(Math.random() * alive.length)] : null;
+      s.until = now + (next === 'follow' ? 8 + Math.random() * 3 : 10 + Math.random() * 4);
     }
-    s.az += dt * (s.mode === 'follow' ? 0.18 : s.mode === 'sky' ? 0.05 : 0.08);
     const R = bounds.radius;
-    let target, dist, elev;
-    if (s.mode === 'sky') {
-      // low just outside the honeycomb, looking across it and up at the aurora
-      const cx = bounds.cx, cz = bounds.cz, ox = Math.cos(s.az), oz = Math.sin(s.az);
-      const camPos = new Vector3(cx + ox * (R * 1.15 + 4), 2.2 + R * 0.08, cz + oz * (R * 1.15 + 4));
-      const look = new Vector3(cx - ox * R * 3, R * 0.9 + 6, cz - oz * R * 3);
-      if (!s.init) { s.pos.copy(camPos); s.look.copy(look); s.init = true; }
-      s.pos.lerp(camPos, 1 - Math.exp(-dt * 0.9));
-      s.look.lerp(look, 1 - Math.exp(-dt * 1.5));
-      camera.position.copy(s.pos);
-      camera.fov = 58 - kick * 2.5 - bass * 2;
-      camera.updateProjectionMatrix();
-      camera.lookAt(s.look);
-      return;
-    } else if (s.mode === 'follow' && s.focus) {
-      target = s.focus.m.position.clone(); target.y = 1;
-      dist = 9 + R * 0.15; elev = 0.3;
-      target.y = 3;
+    const target = new Vector3(bounds.cx, 0.5, bounds.cz);
+    let dist, elev, turn;
+    if (s.mode === 'follow' && s.focus) {
+      target.set(s.focus.m.position.x, 0.8, s.focus.m.position.z);
+      dist = 8 + R * 0.12; elev = 0.22; turn = 0.09;
+    } else if (s.mode === 'low') {
+      dist = R * 1.05 + 6; elev = 0.1; turn = 0.04;
     } else {
-      // overview: around the middle of the playing orbs (or the whole grid)
-      target = new Vector3(bounds.cx, 0.5, bounds.cz);
       if (alive.length) {
         const c = alive.reduce((a, o) => a.add(o.m.position), new Vector3()).multiplyScalar(1 / alive.length);
-        target.lerp(new Vector3(c.x, 0.5, c.z), 0.5);
+        target.lerp(new Vector3(c.x, 0.5, c.z), 0.35);
       }
-      dist = R * 1.3 + 7; elev = 0.36 + Math.sin(now * 0.07) * 0.08;
-      target.y = R * 0.75; // look a little up: the sky (aurora) above the honeycomb
+      dist = R * 1.25 + 7; elev = 0.27 + Math.sin(now * 0.05) * 0.05; turn = 0.06;
     }
-    const want = new Vector3(target.x + Math.cos(s.az) * Math.cos(elev) * dist, target.y + Math.sin(elev) * dist, target.z + Math.sin(s.az) * Math.cos(elev) * dist);
-    if (!s.init) { s.pos.copy(want); s.look.copy(target); s.init = true; }
-    const f = 1 - Math.exp(-dt * (s.mode === 'follow' ? 1.6 : 0.9));
-    s.pos.lerp(want, f);
-    s.look.lerp(target, 1 - Math.exp(-dt * 2.5));
-    camera.position.copy(s.pos);
-    // kick: a small push of the camera and the field of view
-    const shake = kick * 0.18;
+    if (!s.init) {
+      s.tgt = target.clone(); s.dist = dist; s.elev = elev; s.turn = turn; s.init = true;
+    }
+    const ease = rate => 1 - Math.exp(-dt * rate);
+    s.tgt.lerp(target, ease(s.mode === 'follow' ? 0.9 : 0.6));
+    s.dist += (dist - s.dist) * ease(0.45);
+    s.elev += (elev - s.elev) * ease(0.45);
+    s.turn += (turn - s.turn) * ease(0.5);
+    s.az += dt * s.turn;
+    camera.position.set(
+      s.tgt.x + Math.cos(s.az) * Math.cos(s.elev) * s.dist,
+      Math.max(1.2, s.tgt.y + Math.sin(s.elev) * s.dist),
+      s.tgt.z + Math.sin(s.az) * Math.cos(s.elev) * s.dist);
+    // the kick: a small push
+    const shake = kick * 0.06;
     camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
-    camera.fov = 50 - kick * 2.5 - bass * 2;
+    const fov = (s.mode === 'low' ? 56 : 50) - kick * 1.5 - bass * 1.5;
+    camera.fov += (fov - camera.fov) * ease(4);
     camera.updateProjectionMatrix();
-    camera.lookAt(s.look);
+    camera.lookAt(s.tgt);
   }
 
   function frame() {
