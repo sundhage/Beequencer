@@ -1,10 +1,13 @@
 import { DrumKit } from './drums.js';
 import { FACTORY_PRESETS, RACK_PRESETS } from './presets.js';
-import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams, paramToCC } from './synth-params.js';
+import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams, paramToCC,
+  VOICE_KEYS, VOICE_SOUND_KEYS, normalizeVoiceParams, voiceParamForCC, specFromCC, specToCC, voiceParamCC } from './synth-params.js';
+import { syllableIds } from './g2p.js';
 
 export { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS };
 
-// A rack of three polyphonic synths (channels 1-3) plus a drum kit (channel 10)
+// A rack of three polyphonic synths (channels 1-3), a singing voice (channel 4)
+// and a drum kit (channel 10)
 // feeding a shared reverb and delay, driven by raw MIDI bytes. The sound is made
 // by the C++ engine (synth/src/dsp.cpp, compiled to web/engine/dsp.wasm) in an
 // AudioWorklet; the classes here keep the parameters (for the UI, presets and
@@ -80,6 +83,7 @@ export const FX_DEFAULTS = {
 
 
 export const RACK_SIZE = 3;
+export const VOICE_CHANNEL = 3;   // MIDI channel index of the singing voice (shown as 4)
 
 // Full parameter set for a preset (defaults + the preset's changes).
 export function presetParams(name) {
@@ -96,6 +100,7 @@ export function defaultRackSettings() {
     synths: RACK_PRESETS.map(name => ({ ...soundOnly(presetParams(name)), preset: name, ccMap: [] })),
     kitVolume: 0.8, kitReverb: 0.08, kitDelay: 0,
     kit: normalizeKitParams(null),
+    voice: { ...normalizeVoiceParams(null), preset: 'Singer' },
     fx: { ...FX_DEFAULTS },
   };
 }
@@ -120,6 +125,7 @@ export function normalizeRackSettings(s) {
     kitReverb: typeof s.kitReverb === 'number' ? s.kitReverb : (s.synths ? 0 : def.kitReverb),
     kitDelay: typeof s.kitDelay === 'number' ? s.kitDelay : def.kitDelay,
     kit: normalizeKitParams(s.kit),
+    voice: { ...normalizeVoiceParams(s.voice), preset: typeof s.voice?.preset === 'string' ? s.voice.preset : (s.voice ? '' : 'Singer') },
     fx: { ...FX_DEFAULTS, ...(s.fx || {}) },
   };
 }
@@ -255,7 +261,84 @@ export class Synth {
 }
 
 // ---------------------------------------------------------------------------
-// Three synths on MIDI channels 1-3 plus the drum kit on channel 10, all into a
+// The singing voice on channel 4 (synth/src/voice.cpp). A note-on sings the
+// syllable given with it (handleMidi's third argument: text like "hel"); CC 20-35
+// set its parameters (see voiceParamCC), CC 1 adds vibrato, CC 7 is volume.
+
+export class Voice {
+  constructor(rack) {
+    this.rack = rack;
+    this.ctx = rack.ctx;
+    this.channel = VOICE_CHANNEL;
+    this.params = normalizeVoiceParams(null);
+    this.state = { lastNote: null, lastVelocity: 0, lastSyllable: '', voices: 0 };
+    this.paramsMoved = false;
+    this.displayQueue = [];
+    this._ids = new Map();       // syllable text -> phoneme ids (cache)
+    for (const k of VOICE_KEYS) this.setParam(k, this.params[k]);
+  }
+
+  setParam(name, value, t = 0) {
+    const id = VOICE_KEYS.indexOf(name);
+    if (id < 0) return;
+    this.params[name] = value;
+    this.rack._send(['v', t, id, +value || 0]);
+  }
+
+  applyParams(p) {
+    for (const k of VOICE_SOUND_KEYS) if (p && typeof p[k] === 'number') this.setParam(k, p[k]);
+  }
+
+  soundParams() { return Object.fromEntries(VOICE_SOUND_KEYS.map(k => [k, this.params[k]])); }
+
+  idsOf(syllable) {
+    const key = syllable || '';
+    let ids = this._ids.get(key);
+    if (!ids) {
+      ids = syllableIds(key);
+      if (this._ids.size > 500) this._ids.clear();
+      this._ids.set(key, ids);
+    }
+    return ids;
+  }
+
+  handleMidi(bytes, t, syllable) {
+    const status = bytes[0] & 0xF0, d1 = bytes[1] ?? 0, d2 = bytes[2] ?? 0;
+    if (status === 0x90 && d2 > 0) {
+      this.rack._send(['sn', t, 0x90 | this.channel, d1, d2, this.idsOf(syllable)]);
+      this._display(t, s => { s.lastNote = d1; s.lastVelocity = d2; s.lastSyllable = syllable || ''; });
+    } else if (status === 0xB0 && d1 < 120 && voiceParamForCC(d1)) {
+      const m = voiceParamForCC(d1);
+      this.setParam(m.key, specFromCC(m.spec, d2), t);
+      this._display(t, () => { this.paramsMoved = true; });
+    } else if (status >= 0x80 && status !== 0xF0) {
+      this.rack._send(['m', t, status | this.channel, d1, d2]);
+    }
+  }
+
+  // [[cc, value]] matching the current sound (relative changes in cells start here)
+  ccValues() {
+    return VOICE_SOUND_KEYS.map(k => { const m = voiceParamForCC(voiceParamCC(k)); return [voiceParamCC(k), specToCC(m.spec, this.params[k])]; });
+  }
+
+  allOff() { this.rack._send(['m', 0, 0xB0 | this.channel, 120, 0]); }
+
+  pollDisplay() {
+    const now = this.ctx.currentTime;
+    while (this.displayQueue.length && this.displayQueue[0].t <= now) this.displayQueue.shift().fn(this.state);
+    this.state.voices = this.rack._voices[this.channel] || 0;
+  }
+
+  _display(t, fn) {
+    const q = this.displayQueue;
+    let i = q.length;
+    while (i > 0 && q[i - 1].t > t) i--;
+    q.splice(i, 0, { t, fn });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Three synths on MIDI channels 1-3, the voice on 4, the drum kit on channel 10, all into a
 // shared bus with reverb and delay. Other channels are ignored.
 
 const WORKLET_URL = new URL('./dsp-worklet.js', import.meta.url);
@@ -276,7 +359,7 @@ export class SynthRack {
     this.displayQueue = [];
     this.bpm = 120;
     this.fx = { ...FX_DEFAULTS };
-    this._voices = [0, 0, 0];
+    this._voices = [0, 0, 0, 0];
     this._out = [];
     this._pending = [];
     this._flushQueued = false;
@@ -291,6 +374,8 @@ export class SynthRack {
     this.presetNames = def.synths.map(p => p.preset);
     this.drumChannel = 9;
     this.drums = new DrumKit(ev => this._send(ev), this.drumChannel);
+    this.voice = new Voice(this);
+    this.voicePreset = 'Singer';
     this.applySettings(def);
     this._applyDelayTime();
     this._send(['snap', 0]);
@@ -306,8 +391,8 @@ export class SynthRack {
     try { await ctx.audioWorklet.addModule(blobUrl); } finally { URL.revokeObjectURL(blobUrl); }
     const wasm = await (await fetch(`${WASM_URL}?v=${Date.now()}`)).arrayBuffer();
     const node = new AudioWorkletNode(ctx, 'beequencer-dsp', {
-      // output 0: the mix; 1-4: synth 1-3 and the drums on their own (for visuals)
-      numberOfInputs: 0, numberOfOutputs: 5, outputChannelCount: [2, 1, 1, 1, 1], processorOptions: { wasm },
+      // output 0: the mix; 1-5: synth 1-3, the drums and the voice on their own (for visuals)
+      numberOfInputs: 0, numberOfOutputs: 6, outputChannelCount: [2, 1, 1, 1, 1, 1], processorOptions: { wasm },
     });
     await new Promise((resolve, reject) => {
       node.port.onmessage = ({ data }) => {
@@ -349,14 +434,21 @@ export class SynthRack {
       for (const m of s.ccMap) if (m.param) out.push([ch, m.cc, paramToCC(m.param, s.params[m.param])]);
     });
     for (const [cc, v] of this.drums.ccValues()) out.push([this.drumChannel, cc, v]);
+    for (const [cc, v] of this.voice.ccValues()) out.push([VOICE_CHANNEL, cc, v]);
     return out;
   }
 
-  handleMidi(bytes, time) {
+  // syllable: what a voice note-on (channel 4) sings
+  handleMidi(bytes, time, syllable) {
     const status = bytes[0] & 0xF0;
     if (status < 0x80 || status === 0xF0) return;
     const ch = bytes[0] & 0x0F;
     const t = Math.max(time ?? 0, this.ctx.currentTime);
+    if (ch === VOICE_CHANNEL) {
+      for (const fn of this.listeners) fn(bytes, t);
+      this.voice.handleMidi(bytes, t, syllable);
+      return;
+    }
     if (ch === this.drumChannel) {
       for (const fn of this.listeners) fn(bytes, t);
       // drums are one-shots (note-offs are ignored); CCs set drum parameters
@@ -378,15 +470,16 @@ export class SynthRack {
     const now = this.ctx.currentTime;
     while (this.displayQueue.length && this.displayQueue[0].t <= now) this.displayQueue.shift().fn(this.state);
     for (const s of this.synths) s.pollDisplay();
+    this.voice.pollDisplay();
   }
 
-  allOff() { for (const s of this.synths) s.allOff(); }
+  allOff() { for (const s of this.synths) s.allOff(); this.voice.allOff(); }
 
-  // Analysers on each source's own signal: [synth 1, synth 2, synth 3, drums]
+  // Analysers on each source's own signal: [synth 1, synth 2, synth 3, drums, voice]
   async sourceAnalysers(fftSize = 1024) {
     if (this._srcAnalysers) return this._srcAnalysers;
     await this.ready;
-    this._srcAnalysers = [1, 2, 3, 4].map(i => {
+    this._srcAnalysers = [1, 2, 3, 4, 5].map(i => {
       const a = this.ctx.createAnalyser();
       a.fftSize = fftSize;
       a.smoothingTimeConstant = 0.5;
@@ -437,6 +530,7 @@ export class SynthRack {
       kitVolume: Math.round((this._kitVolume ?? 0.8) * 100) / 100,
       kitReverb: Math.round((this._kitReverb ?? 0) * 100) / 100,
       kitDelay: Math.round((this._kitDelay ?? 0) * 100) / 100,
+      voice: { ...this.voice.soundParams(), preset: this.voicePreset || '' },
       fx: { ...this.fx },
     };
   }
@@ -449,6 +543,8 @@ export class SynthRack {
       this.synths[i].ccMap = p.ccMap.map(m => ({ ...m }));
     });
     this.drums.setParams(s.kit);
+    this.voice.applyParams(s.voice);
+    this.voicePreset = s.voice.preset || '';
     for (const k of ['kitVolume', 'kitReverb', 'kitDelay']) this.setKit(k, s[k]);
     for (const [k, v] of Object.entries(s.fx)) this.setFx(k, v);
   }

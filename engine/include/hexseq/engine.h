@@ -12,7 +12,7 @@
 
 namespace hexseq {
 
-constexpr int kEngineVersion = 20;    // bump on behaviour changes (shown in the UI)
+constexpr int kEngineVersion = 21;    // bump on behaviour changes (shown in the UI)
 constexpr int kPPQ           = 960;   // ticks per quarter note
 constexpr int kDrumChannel   = 9;     // MIDI channel 10: playheads on it play drum cells
 constexpr int kNumDrums      = 7;     // drums a cell can hit (bits of Cell::drumMask)
@@ -161,7 +161,8 @@ struct DrumPattern {
 };
 
 enum EventKind : int32_t {
-    kEventMidi  = 0, // a = status, b = data1, c = data2
+    kEventMidi  = 0, // a = status, b = data1, c = data2; a synth note-on also has
+                     // d = 1, e = q, f = r: the cell that played it (for sung syllables)
     kEventEnter = 1, // a = playhead id, b = q, c = r, d = note played (-1 = none),
                      // e = steps left in the lifetime after this one (-1 = unlimited),
                      // f = MIDI channel of the playhead
@@ -243,7 +244,7 @@ private:
     void     advance(Playhead& p);
     int      spawn(int q, int r, int32_t tick, const Playhead* parent); // returns slot or -1
     int      resolvePitch(Playhead& p, const Cell& c); // updates p.pitch, returns note or -1
-    void     scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, int32_t dur, bool nextIsHold);
+    void     scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, int32_t dur, bool nextIsHold, int cq, int cr);
     int32_t  resolveDuration(Playhead& p, const Cell& c); // ticks; updates p.durMs
     void     releaseHeld(Playhead& p, int32_t tick);   // note-off for a held note, if any
     void     enqueue(int32_t tick, int prio, int32_t kind, int32_t a, int32_t b, int32_t c,

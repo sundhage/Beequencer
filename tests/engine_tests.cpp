@@ -80,6 +80,19 @@ static void testLinearChainEnds()
     CHECK(e.activePlayheads() == 0);
 }
 
+static void testNoteOnsNameTheirCell()
+{
+    std::printf("a note-on names the cell that played it (sung syllables)\n");
+    Engine& e = g_engine; e.init();
+    e.setCell(0, 0, makeCell(60, 240, ExitMode::Cycle, dirBit(E), true));
+    e.setCell(1, 0, makeCell(62, 240, ExitMode::Cycle, dirBit(E)));
+    e.setCell(2, 0, makeCell(64, 240, ExitMode::Cycle, 0));     // the end: no exit
+    e.start(1);
+    auto ons = filter(renderAll(e, 5000), isNoteOn);
+    CHECK(ons.size() == 3);
+    for (size_t i = 0; i < ons.size(); ++i) { CHECK(ons[i].d == 1); CHECK(ons[i].e == (int) i); CHECK(ons[i].f == 0); }
+}
+
 static void testEventsSortedAcrossChunks()
 {
     std::printf("events come out sorted, independent of render chunking\n");
@@ -1199,6 +1212,7 @@ static void testCCInitAndReset()
 int main()
 {
     testLinearChainEnds();
+    testNoteOnsNameTheirCell();
     testEventsSortedAcrossChunks();
     testNoteOffBeforeNoteOnSameTick();
     testRestCell();

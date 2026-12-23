@@ -16,6 +16,6 @@ clang++ --target=wasm32 -std=c++17 -O2 -ffreestanding -nostdlib -fno-exceptions 
   -Isynth/include ^
   -Wl,--no-entry -Wl,--strip-all -Wl,-z,stack-size=131072 -Wl,--export=__wasm_call_ctors ^
   -o web/engine/dsp.wasm ^
-  synth/src/dsp.cpp synth/src/dsp_wasm.cpp
+  synth/src/dsp.cpp synth/src/voice.cpp synth/src/dsp_wasm.cpp
 if errorlevel 1 exit /b 1
 echo Built web\engine\dsp.wasm

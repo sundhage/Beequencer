@@ -71,6 +71,7 @@
             <button class="btab synthbtab active" data-btab="synth0" style="--synth:#ffd000"><span class="led"></span>Synth 1<small></small></button>
             <button class="btab synthbtab" data-btab="synth1" style="--synth:#00f0d8"><span class="led"></span>Synth 2<small></small></button>
             <button class="btab synthbtab" data-btab="synth2" style="--synth:#ff3fa4"><span class="led"></span>Synth 3<small></small></button>
+            <button class="btab synthbtab voicebtab" data-btab="voice" style="--synth:#8cff4a"><span class="led"></span>Voice<small></small></button>
             <button class="btab synthbtab drumbtab" data-btab="drums" style="--synth:#ff5a1f"><span class="led"></span>Drums</button>
             <button class="btab" data-btab="fx">FX</button>
           </span>
@@ -89,6 +90,7 @@
           <button id="startSynth" class="primary">Start audio</button>
         </div>
         <div id="synthUI" class="synthpanel" data-rackpane="synth"></div>
+        <div id="voiceUI" class="synthpanel" data-rackpane="voice" hidden></div>
         <div id="drumUI" class="synthpanel" data-rackpane="drums" hidden></div>
         <div id="fxUI" class="synthpanel" data-rackpane="fx" hidden></div>
         </div>
@@ -107,7 +109,7 @@
         <p><b>Shift+click</b> a neighbour to toggle an exit from the selected cell.</p>
         <p><b>Drag from a cell to a neighbour</b> to add an exit (or remove it if it's there; an empty neighbour gets a new cell). <b>Drag</b> on empty space to select several cells, <b>Ctrl+click</b> to add or remove one. <b>Alt+drag</b> a cell (or drag a selection, or drag further than one cell) to move, <b>Ctrl+drag</b> to copy.</p>
         <p><b>Pitch:</b> the start cell sets the root and scale. Other cells move by scale steps from the previous note (in a pentatonic scale +5 is an octave). A cell can instead play a static note or change the key.</p>
-        <p>Keys: <kbd>←↑→↓</kbd> select the next cell, <kbd>Ctrl</kbd>+<kbd>←↑→↓</kbd> new cell that way (a copy), or toggle the exit to a cell that is there, <kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> pitch (with <kbd>Alt</kbd>: ±5 steps or an octave), <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> length, <kbd>,</kbd> relative/static, <kbd>.</kbd> or <kbd>R</kbd> rest, <kbd>Shift+E</kbd> cycle/fork, <kbd>H</kbd> hold, <kbd>S</kbd> start cell, <kbd>Del</kbd> delete, <kbd>Ctrl+C</kbd>/<kbd>X</kbd>/<kbd>V</kbd> copy/cut/paste, <kbd>Ctrl+Z</kbd>/<kbd>Y</kbd> undo/redo, <kbd>Ctrl+A</kbd> select all, <kbd>Space</kbd> play/stop, <kbd>Esc</kbd> deselect.</p>
+        <p>Keys: <kbd>←↑→↓</kbd> select the next cell, <kbd>Ctrl</kbd>+<kbd>←↑→↓</kbd> new cell that way (a copy), or toggle the exit to a cell that is there, <kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> pitch (with <kbd>Alt</kbd>: ±5 steps or an octave), <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> length, <kbd>,</kbd> relative/static, <kbd>.</kbd> or <kbd>R</kbd> rest, <kbd>Shift+E</kbd> cycle/fork, <kbd>H</kbd> hold, <kbd>S</kbd> start cell, <kbd>Enter</kbd> type a voice cell's syllable (Enter again: next cell), <kbd>Del</kbd> delete, <kbd>Ctrl+C</kbd>/<kbd>X</kbd>/<kbd>V</kbd> copy/cut/paste, <kbd>Ctrl+Z</kbd>/<kbd>Y</kbd> undo/redo, <kbd>Ctrl+A</kbd> select all, <kbd>Space</kbd> play/stop, <kbd>Esc</kbd> deselect.</p>
       </div>
 
       <div id="editor" hidden>
@@ -126,7 +128,7 @@
           <div class="row" id="chanRow">
             <label>Synth / channel <select id="fChannel">
               <option value="1">1 · Synth 1</option><option value="2">2 · Synth 2</option><option value="3">3 · Synth 3</option>
-              <option value="10">10 · Drums</option>
+              <option value="4">4 · Voice</option><option value="10">10 · Drums</option>
             </select></label>
             <span class="hint">everything started here plays on this channel</span>
           </div>
@@ -155,6 +157,10 @@
             <label class="check"><input type="radio" name="pitch" value="abs"> static note</label>
             <label class="check"><input type="radio" name="pitch" value="rest"> rest</label>
             <label class="check" title="No new note and no note-off: the previous note keeps sounding; parameter changes still apply"><input type="radio" name="pitch" value="hold"> hold</label>
+          </div>
+          <div class="row" id="sylRow" hidden>
+            <label class="grow">Syllable <input id="fSyl" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="ah" title="What the voice sings on this note, in English: hel, lo, world. [HH AH L OW] for phonemes. Enter: next cell"></label>
+            <span id="fSylPh" class="hint sylph"></span>
           </div>
           <p id="holdHint" class="hint small">Keeps the previous note sounding through this cell (no note-off), whatever that note's gate. Parameter changes here still apply; this cell's gate decides when the note ends.</p>
           <div class="row" id="relRow">

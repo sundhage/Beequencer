@@ -483,7 +483,7 @@ void Engine::setCCInit(int channel, int cc, int value)
     ccInit_[channel][cc] = (uint8_t) clampi(value, 0, 127);
 }
 
-void Engine::scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, int32_t dur, bool nextIsHold)
+void Engine::scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, int32_t dur, bool nextIsHold, int cq, int cr)
 {
     int32_t gate = (int32_t) ((int64_t) dur * c.gatePct / 100);
     if (gate < 1) gate = 1;
@@ -501,7 +501,7 @@ void Engine::scheduleNotes(Playhead& p, const Cell& c, int note, int32_t t, int3
     if (note >= 0) {
         releaseHeld(p, t);
         p.velocity = c.velRelative ? clampi(p.velocity + c.velStep, 1, 127) : c.velocity;
-        enqueue(t, kPrioNoteOn, kEventMidi, 0x90 | p.channel, note, p.velocity, 0, p.lineage);
+        enqueue(t, kPrioNoteOn, kEventMidi, 0x90 | p.channel, note, p.velocity, 1, p.lineage, cq, cr);
         if (nextIsHold) p.heldNote = note;
         else enqueue(t + gate, kPrioNoteOff, kEventMidi, 0x80 | p.channel, note, 0, 0, p.lineage);
     } else if (c.pitchMode == PitchMode::Hold) {
@@ -579,7 +579,7 @@ void Engine::advance(Playhead& p)
     p.nextTick = t + dur;
 
     if (n == 0) {
-        scheduleNotes(p, *c, note, t, dur, false);
+        scheduleNotes(p, *c, note, t, dur, false, p.q, p.r);
         p.ending = true;
         return;
     }
@@ -638,7 +638,8 @@ void Engine::advance(Playhead& p)
     p.r += kDirR[chosen];
 
     const Cell* next = cellAt(p.q, p.r);
-    scheduleNotes(p, *c, note, t, dur, p.channel != kDrumChannel && next && next->pitchMode == PitchMode::Hold);
+    scheduleNotes(p, *c, note, t, dur, p.channel != kDrumChannel && next && next->pitchMode == PitchMode::Hold,
+                  p.q - kDirQ[chosen], p.r - kDirR[chosen]);
 }
 
 bool Engine::drumsAudible() const

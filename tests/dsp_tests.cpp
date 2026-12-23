@@ -1,6 +1,7 @@
 // Native tests for the sound engine (synth/src/dsp.cpp).
 #include "hexseq/dsp.h"
 #include <cmath>
+#include <initializer_list>
 #include <cstdio>
 #include <cstdlib>
 #include <chrono>
@@ -208,6 +209,8 @@ static void testPerformance()
         r.synths[s].setParam(P_REVSEND, 0.3f); r.synths[s].setParam(P_DELSEND, 0.3f);
         for (int n = 0; n < 8; ++n) r.midi(0x90 | s, 48 + n * 3, 100);
     }
+    r.setVoiceParam(V_CHOIR, 4);
+    for (int n = 0; n < 6; ++n) r.midi(0x93, 55 + n * 2, 100);  // six sung voices, a 4-part choir each
     const auto t0 = std::chrono::steady_clock::now();
     float l[kMaxBlock], rr[kMaxBlock];
     for (int b = 0; b < (int) (10 * SR / kMaxBlock); ++b) {
@@ -218,6 +221,60 @@ static void testPerformance()
     std::printf("  %.3f s for 10 s of audio (%.0fx realtime)\n", sec, 10.0 / sec);
 }
 
+// Energy near f (Hz) in the source-4 (voice) signal over `seconds`
+static double voiceBand(Rack& r, float seconds, float f)
+{
+    float l[kMaxBlock], rr[kMaxBlock];
+    const int total = (int) (seconds * SR);
+    double s1 = 0, s2 = 0; const double k = 2.0 * std::cos(2.0 * M_PI * f / SR);
+    for (int done = 0; done < total; done += kMaxBlock) {
+        r.render(kMaxBlock, l, rr);
+        const float* v = r.source(4);
+        for (int i = 0; i < kMaxBlock; ++i) { const double s0 = v[i] + k * s1 - s2; s2 = s1; s1 = s0; }
+    }
+    return s1 * s1 + s2 * s2 - k * s1 * s2;
+}
+
+static void testVoice()
+{
+    std::printf("voice\n");
+    Rack& r = g_rack;
+    // a vowel's formants: "ee" is strong near 2.2 kHz, "oo" is not
+    auto vowel = [&](uint8_t ph, float f) {
+        dry(r); r.setVoiceParam(V_HUMAN, 0.f); r.setVoiceParam(V_VIBDEPTH, 0.f); r.snap();
+        r.stageSyllable(&ph, 1); r.midi(0x93, 45, 100);  // A2: harmonics every 110 Hz
+        render(r, 0.3f);
+        return voiceBand(r, 0.3f, f);
+    };
+    const double iy = vowel(PH_IY, 2200), uw = vowel(PH_UW, 2200);
+    CHECK(iy > uw * 30);
+    const double aaLow = vowel(PH_AA, 770), iyLow = vowel(PH_IY, 770);
+    CHECK(aaLow > iyLow * 10);  // "ah" has F1 near 730 Hz, "ee" near 310
+    // every phoneme in a syllable, at both ends of both character sliders, with a choir
+    for (float human : { 0.f, 1.f }) for (float gender : { 0.f, 1.f }) for (int ph = 1; ph < PH_COUNT; ++ph) {
+        dry(r);
+        r.setVoiceParam(V_HUMAN, human); r.setVoiceParam(V_GENDER, gender); r.setVoiceParam(V_CHOIR, 4);
+        const uint8_t syl[3] = { (uint8_t) ph, PH_AA, (uint8_t) ph };
+        r.stageSyllable(syl, 3); r.midi(0x93, 60, 127);
+        const Stats on = render(r, 0.3f);
+        r.midi(0x83, 60, 0);
+        render(r, 1.0f);   // the coda (up to two more vowels here) and the release
+        const Stats after = render(r, 0.5f);
+        CHECK(on.finite); CHECK(on.rms > 0.005); CHECK(on.peak < 1.5);
+        CHECK(r.voice.sounding() == 0); CHECK(after.rms < 1e-4);
+    }
+    // a syllable without a vowel ("mm", "shh") is still sung; no syllable sings "ah"
+    dry(r);
+    const uint8_t mm[1] = { PH_M };
+    r.stageSyllable(mm, 1); r.midi(0x93, 60, 100);
+    CHECK(render(r, 0.3f).rms > 0.005);
+    r.midi(0x93, 64, 100);
+    CHECK(render(r, 0.3f).rms > 0.005);
+    CHECK(r.voice.sounding() == 2);
+    r.allOff(); render(r, 0.3f);
+    CHECK(r.voice.sounding() == 0);
+}
+
 int main()
 {
     testMath();
@@ -226,6 +283,7 @@ int main()
     testEveryWaveAndFilter();
     testDrums();
     testReverbAndDelay();
+    testVoice();
     testPerformance();
     if (g_failures == 0) std::printf("\nAll DSP tests passed.\n");
     else std::printf("\n%d check(s) failed.\n", g_failures);

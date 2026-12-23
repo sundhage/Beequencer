@@ -8,7 +8,7 @@ import { SynthRack, DELAY_DIVS } from './synth.js';
 export const MAX_MINUTES = 30;       // longest export; also how far we look for an end
 const START = 0.02;                  // a hair of silence before the first note (s)
 
-export const STEM_NAMES = { 0: 'Synth 1', 1: 'Synth 2', 2: 'Synth 3', 9: 'Drums' };
+export const STEM_NAMES = { 0: 'Synth 1', 1: 'Synth 2', 2: 'Synth 3', 3: 'Voice', 9: 'Drums' };
 
 // Runs the pattern in a separate sequencer engine, without sound: its MIDI
 // events, and whether all playheads end (then endTick is the last event).
@@ -37,7 +37,8 @@ export const ticksToSec = (ticks, bpm, ppq) => (ticks * 60) / (bpm * ppq);
 
 // How long sounds may ring after the last note: releases, drum decays, reverb, delay.
 function tailSeconds(s, bpm) {
-  const rel = Math.max(0.1, ...s.synths.map(p => (p.release || 0) * 1.5 + 0.1), 2.2 * (s.kit?.crash?.decay ?? 1));
+  const rel = Math.max(0.1, ...s.synths.map(p => (p.release || 0) * 1.5 + 0.1), 2.2 * (s.kit?.crash?.decay ?? 1),
+    (s.voice?.release ?? 0.25) * 1.5 + 0.7);  // the voice: its release after the last syllable's coda
   const rev = (s.fx.reverbReturn || 0) > 0 ? s.fx.reverbSize || 0 : 0;
   const fb = Math.min(0.95, s.fx.delayFeedback || 0);
   const delaySec = (60 / bpm) * (DELAY_DIVS[s.fx.delayDiv] ?? 0.75);
@@ -47,7 +48,8 @@ function tailSeconds(s, bpm) {
 
 // Renders events into a stereo buffer: { left, right, sampleRate, peak }.
 // channels: MIDI channels to include (null = all). limiter: master limiter on.
-async function renderOnce({ events, endSec, tail, bpm, ppq, settings, channels, limiter, sampleRate, onProgress }) {
+// syllableAt(q, r): what a voice note-on from that cell sings.
+async function renderOnce({ events, endSec, tail, bpm, ppq, settings, channels, limiter, sampleRate, syllableAt, onProgress }) {
   const total = START + endSec + tail;
   const ctx = new OfflineAudioContext(2, Math.ceil(total * sampleRate), sampleRate);
   const rack = new SynthRack(ctx);
@@ -58,7 +60,7 @@ async function renderOnce({ events, endSec, tail, bpm, ppq, settings, channels, 
   rack._send(['snap', 0]);
   for (const e of events) {
     if (channels && !channels.includes(e.a & 15)) continue;
-    rack.handleMidi([e.a, e.b, e.c], START + ticksToSec(e.tick, bpm, ppq));
+    rack.handleMidi([e.a, e.b, e.c], START + ticksToSec(e.tick, bpm, ppq), e.d === 1 ? syllableAt?.(e.e, e.f) : undefined);
   }
   await rack.flushed();
   for (let t = 1; t < total; t += 1) {
@@ -93,11 +95,13 @@ export async function renderExport(opts) {
   const jobs = mode === 'stems'
     ? sim.channels.map(ch => ({ name: STEM_NAMES[ch] || `Channel ${ch + 1}`, channels: [ch], limiter: false }))
     : [{ name: 'Mix', channels: null, limiter: true }];
+  const syl = new Map([...cells].map(c => [`${c.q},${c.r}`, c.syl || '']));
+  const syllableAt = (q, r) => syl.get(`${q},${r}`);
   const out = [];
   for (const [i, job] of jobs.entries()) {
     const r = await renderOnce({
       events: sim.events, endSec, tail, bpm: seq.bpm, ppq: sim.ppq, settings, channels: job.channels,
-      limiter: job.limiter, sampleRate,
+      limiter: job.limiter, sampleRate, syllableAt,
       onProgress: f => onProgress?.((i + f) / jobs.length, job.name),
     });
     out.push(r ? { ...job, ...r } : null);

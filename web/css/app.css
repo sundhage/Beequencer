@@ -155,6 +155,7 @@ button.x { padding: 2px 7px; }
 .labels .mode { font-size: 9px; fill: var(--muted); }
 .labels .mode.key { fill: var(--accent); font-size: 8.5px; letter-spacing: -0.1px; }
 .labels .note.abs { fill: #90cdf4; }
+.labels .note.syl { fill: #c9ffa8; font-style: italic; font-weight: 700; letter-spacing: 0.01em; }
 .labels .note.hold { fill: var(--muted); font-size: 16px; }
 .notebadge { stroke: #1a1612; stroke-width: 1.5; pointer-events: none; }
 .lifebadge { fill: #1a1612; stroke-width: 1.5; pointer-events: none; }
@@ -462,7 +463,7 @@ body.playmode .btabs { display: none !important; }
 .synthpane .rackpick { width: 130px; grid-template-columns: 1fr; align-content: start; }
 .synthpane .card { width: 350px; margin-bottom: 0; }
 .synthpane .soundcard { width: 740px; }
-.synthpane .soundcard [data-r="sections"] { columns: 2; column-gap: 28px; }
+.synthpane .soundcard [data-r="sections"], .synthpane .soundcard [data-r="vSections"] { columns: 2; column-gap: 28px; }
 .synthpane details.psec { break-inside: avoid; }
 .synthpane .card.play { width: 360px; }
 .synthpane .keys { height: 80px; }
@@ -617,3 +618,9 @@ body.playmode #learn { display: none !important; }
 @keyframes selpulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .seloutline, .selprimary { animation: none; } }
 
+
+/* the singing voice (channel 4) */
+#sylRow input { width: 9em; font-family: inherit; font-style: italic; }
+.sylph { font-family: ui-monospace, monospace; font-size: 11px; opacity: 0.8; }
+.singcard .singline { width: 100%; box-sizing: border-box; margin: 2px 0 4px; font-style: italic; }
+.singcard .sylph { min-height: 1.3em; margin-bottom: 6px; overflow-wrap: anywhere; }

@@ -10,6 +10,7 @@
 #pragma once
 #include <stdint.h>
 #include "hexseq/dspmath.h"
+#include "hexseq/voice.h"
 
 namespace hexdsp {
 
@@ -20,8 +21,8 @@ constexpr int kDrums = 7;             // kick snare clap chh ohh perc crash
 constexpr int kDrumParams = 8;        // per drum: level pitch decay tone pan + up to 3 extras
 constexpr int kMaxBlock = 128;
 constexpr int kMaxSampleRate = 96000;
-constexpr int kDspVersion = 2;
-constexpr int kSources = 4;          // per-source monitor signals: synth 1-3, drums
+constexpr int kDspVersion = 3;
+constexpr int kSources = 5;          // per-source monitor signals: synth 1-3, drums
 
 // Synth parameters, in the order of DEFAULT_PARAMS in web/js/synth.js.
 enum SynthParam : int {
@@ -51,13 +52,6 @@ enum DrumId : int { D_KICK, D_SNARE, D_CLAP, D_CHH, D_OHH, D_PERC, D_CRASH };
 // drum parameter slots (DRUM_SPECS order)
 enum DrumSlot : int { DS_LEVEL, DS_PITCH, DS_DECAY, DS_TONE, DS_PAN, DS_X1, DS_X2, DS_X3 };
 
-// A value that glides to its target (like setTargetAtTime with a short tau)
-struct Smooth {
-    float v = 0, target = 0, coef = 0;
-    void set(float x) { v = target = x; }
-    void to(float x) { target = x; }
-    float step() { v = target + (v - target) * coef; return v; }
-};
 
 // Web Audio style automation for one-shot drum sounds: set, linear and
 // exponential ramps, exponential approach (setTargetAtTime), in voice time.
@@ -225,16 +219,19 @@ public:
     void setSynthParam(int synth, int id, float v);
     void setRackParam(int id, float v);
     void setDrumParam(int drum, int slot, float v);
+    void setVoiceParam(int id, float v) { voice.setParam(id, v); }
+    void stageSyllable(const uint8_t* ph, int n) { voice.stagePhonemes(ph, n); }
     void midi(int status, int d1, int d2);
     void allOff();
     void snap();                                      // after loading settings: no glide from the defaults
     void render(int n, float* outL, float* outR);    // n <= kMaxBlock
-    int sounding(int synth) const { return synth >= 0 && synth < kSynths ? synths[synth].sounding() : 0; }
+    int sounding(int synth) const { return synth >= 0 && synth < kSynths ? synths[synth].sounding() : synth == 3 ? voice.sounding() : 0; }  // 3: the voice
     // Each source's own dry signal (mono) from the last render, for visuals:
-    // 0-2 synths, 3 drums (after the kit volume, before effects and limiter).
+    // 0-2 synths, 3 drums (after the kit volume, before effects and limiter), 4 voice.
     const float* source(int i) const { return src[i < 0 ? 0 : i >= kSources ? kSources - 1 : i]; }
     Synth synths[kSynths];
     DrumKit drums;
+    VoiceSynth voice;              // MIDI channel 4
 private:
     Reverb reverb;
     Delay delay;

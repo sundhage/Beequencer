@@ -2,6 +2,8 @@
 //  - synth: the selected synth (Synth 1 | 2 | 3 tabs call select()): presets,
 //    all sound parameters, CC mappings, live meters, a keyboard and a MIDI log
 //  - drums: the drum kit: pads, kit level and sends, and every drum's sound
+//  - voice: the singing voice (channel 4): presets, its sound, a keyboard that
+//    sings a line of syllables
 //  - fx:    the effects all synths and the drums share
 // Saving is up to the caller: onChange(settings) gets the rack's full settings
 // after every change.
@@ -9,7 +11,9 @@
 import { DRUM_VOICES } from './drums.js';
 import { DEFAULT_PARAMS, FX_DEFAULTS, presetParams, normalizeCCMap } from './synth.js';
 import { FACTORY_PRESETS, loadUserPresets, saveUserPreset, deleteUserPreset } from './presets.js';
-import { SYNTH_SECTIONS, FX_SECTIONS, KIT_ITEMS, DRUM_SPECS, DRUM_DEFAULTS, MAPPABLE, BUILTIN_CCS } from './synth-params.js';
+import { SYNTH_SECTIONS, FX_SECTIONS, KIT_ITEMS, DRUM_SPECS, DRUM_DEFAULTS, MAPPABLE, BUILTIN_CCS,
+  VOICE_SECTIONS, VOICE_DEFAULTS, VOICE_PRESETS, voiceParamCC } from './synth-params.js';
+import { syllableToPhonemes } from './g2p.js';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -69,6 +73,33 @@ const DRUMS_TEMPLATE = `
     <button data-r="kitReset" title="All drum sounds back to the original kit (levels and sends stay)">Reset drum sounds</button>
   </section>
   <div data-r="voices" class="voicecards"></div>
+`;
+
+const VOICE_TEMPLATE = `
+  <section class="card soundcard">
+    <h3>Sound · Voice (MIDI channel 4)</h3>
+    <div class="presetrow">
+      <select data-r="vPreset" title="Preset"></select>
+    </div>
+    <div data-r="vSections"></div>
+  </section>
+  <section class="card play singcard">
+    <h3>Sing</h3>
+    <p class="hint small">Each key sings the next syllable of this line. Cells on channel 4 each sing their own syllable.</p>
+    <input data-r="vLine" class="singline" type="text" spellcheck="false" value="hel lo bee quen cer">
+    <div data-r="vPh" class="hint small sylph"></div>
+    <div class="keys" data-r="vKeys"></div>
+    <div class="ctl"><span>Velocity</span><input data-r="vVel" type="range" min="1" max="127" value="100"><output data-r="vOVel">100</output></div>
+  </section>
+  <section class="card">
+    <h3>Live · Voice</h3>
+    <div class="row bigs">
+      <div><div class="hint">Syllable</div><div data-r="vLSyl" class="big">–</div></div>
+      <div><div class="hint">Note</div><div data-r="vLNote" class="big">–</div></div>
+      <div><div class="hint">Voices</div><div data-r="vLVoices" class="big">0</div></div>
+    </div>
+    <p class="hint small">Spelling: English as it sounds (<i>hel</i>, <i>lo</i>, <i>world</i>). A syllable inside a word can start with "-" (<i>ba</i> <i>-by</i>). Phonemes in brackets: <i>[HH AH L OW]</i>. Cells on channel 4 change the voice with CC 20–35 (robot↔human 20, male↔female 21…).</p>
+  </section>
 `;
 
 // One control row; returns { row, set(value) }. defaultOf(key) gives the value a
@@ -142,9 +173,43 @@ function card(title, cls = '') {
   return c;
 }
 
-// roots: { synth, drums, fx } elements to fill
+// A small keyboard of `first`..`last` in box; press(note) / release() are called
+function makeKeys(box, first, last, press, release) {
+  const isBlack = n => [1, 3, 6, 8, 10].includes(n % 12);
+  const whites = [];
+  for (let n = first; n <= last; n++) if (!isBlack(n)) whites.push(n);
+  const wWidth = 100 / whites.length;
+  const keys = new Map();
+  for (const n of whites) {
+    const k = document.createElement('div');
+    k.className = 'key'; k.dataset.note = n;
+    box.appendChild(k); keys.set(n, k);
+  }
+  for (let n = first; n <= last; n++) {
+    if (!isBlack(n)) continue;
+    const k = document.createElement('div');
+    k.className = 'key black'; k.dataset.note = n;
+    k.style.left = `calc(${(whites.indexOf(n - 1) + 1) * wWidth}% - 2.1%)`;
+    box.appendChild(k); keys.set(n, k);
+  }
+  let down = null;
+  const up = () => { if (down == null) return; keys.get(down)?.classList.remove('down'); release(down); down = null; };
+  const dn = n => { if (down === n) return; up(); down = n; keys.get(n)?.classList.add('down'); press(n); };
+  box.addEventListener('pointerdown', e => { const n = +e.target.dataset.note; if (n) { box.setPointerCapture(e.pointerId); dn(n); } });
+  box.addEventListener('pointermove', e => {
+    if (down == null) return;
+    const n = +document.elementFromPoint(e.clientX, e.clientY)?.dataset?.note;
+    if (n) dn(n);
+  });
+  box.addEventListener('pointerup', up);
+  box.addEventListener('pointercancel', up);
+}
+
+// roots: { synth, drums, voice, fx } elements to fill
 export function mountSynthUI(roots, rack, { onActivity, onChange } = {}) {
   roots.synth.innerHTML = SYNTH_TEMPLATE;
+  if (roots.voice) { roots.voice.innerHTML = VOICE_TEMPLATE; roots.voice.style.setProperty('--synth', '#a6f07a'); }
+  const V = name => roots.voice?.querySelector(`[data-r="${name}"]`);
   roots.drums.innerHTML = DRUMS_TEMPLATE;
   roots.fx.innerHTML = '';
   const R = name => roots.synth.querySelector(`[data-r="${name}"]`);
@@ -348,7 +413,67 @@ export function mountSynthUI(roots, rack, { onActivity, onChange } = {}) {
     changed();
   });
 
+  // ---- voice pane -----------------------------------------------------------------------
+  const singControls = new Map();
+  let refreshVoicePreset = () => {};
+  if (roots.voice) {
+    const voice = rack.voice;
+    const markVoiceEdited = () => {
+      const n = rack.voicePreset || '';
+      if (n && !n.endsWith(' (edited)')) rack.voicePreset = `${n} (edited)`;
+      refreshVoicePreset();
+    };
+    for (const sec of VOICE_SECTIONS) {
+      const d = makeSection(sec.title);
+      for (const spec of sec.items) {
+        const c = makeControl(spec, (k, v) => voice.setParam(k, v), () => { markVoiceEdited(); changed(); }, k => VOICE_DEFAULTS[k]);
+        c.row.title = `CC ${voiceParamCC(spec[0])} from a cell on channel 4`;
+        d.appendChild(c.row);
+        singControls.set(spec[0], c);
+      }
+      V('vSections').appendChild(d);
+    }
+    const vp = V('vPreset');
+    refreshVoicePreset = () => {
+      const cur = rack.voicePreset || '';
+      vp.replaceChildren();
+      if (!VOICE_PRESETS.some(p => p.name === cur)) vp.add(new Option(cur || '(custom)', '__current'));
+      for (const p of VOICE_PRESETS) vp.add(new Option(p.name, p.name));
+      vp.value = VOICE_PRESETS.some(p => p.name === cur) ? cur : '__current';
+    };
+    let lineAt = 0;
+    const lineSyllables = () => V('vLine').value.trim().split(/\s+/).filter(Boolean);
+    const showLine = () => {
+      const syl = lineSyllables();
+      V('vPh').textContent = syl.length ? syl.map((x, i) => (i === lineAt % syl.length ? '▸' : '') + syllableToPhonemes(x).join(' ').toLowerCase()).join(' · ') : '';
+    };
+    V('vLine').addEventListener('input', () => { lineAt = 0; showLine(); });
+    showLine();
+    const sing = n => {
+      const syl = lineSyllables();
+      const text = syl.length ? syl[lineAt++ % syl.length] : '';
+      showLine();
+      rack.handleMidi([0x93, n, +V('vVel').value], undefined, text);
+    };
+    vp.addEventListener('change', () => {
+      if (vp.value === '__current') return;
+      const p = VOICE_PRESETS.find(x => x.name === vp.value);
+      voice.applyParams({ ...VOICE_DEFAULTS, ...(p?.params || {}) });
+      rack.voicePreset = vp.value;
+      refresh();
+      changed();
+      sing(60);
+      setTimeout(() => rack.handleMidi([0x83, 60, 0]), 450);
+    });
+    makeKeys(V('vKeys'), 48, 72, sing, n => rack.handleMidi([0x83, n, 0]));
+    V('vVel').addEventListener('input', () => { V('vOVel').textContent = V('vVel').value; });
+  }
+
   function refresh() {
+    if (roots.voice) {
+      for (const [k, c] of singControls) c.set(rack.voice.params[k]);
+      refreshVoicePreset();
+    }
     const p = synth().params;
     for (const [k, c] of controls) c.set(p[k]);
     const s = rack.getSettings();
@@ -499,6 +624,14 @@ export function mountSynthUI(roots, rack, { onActivity, onChange } = {}) {
       el.vSus.textContent = s.sustain ? 'on' : 'off';
       logEl.textContent = logLines.join('\n');
     }
+    const vVisible = roots.voice && roots.voice.offsetParent !== null;
+    if (vVisible) {
+      const vs = rack.voice.state;
+      if (rack.voice.paramsMoved) { rack.voice.paramsMoved = false; for (const [k, c] of singControls) c.set(rack.voice.params[k]); }
+      V('vLSyl').textContent = vs.lastSyllable || (vs.lastNote == null ? '–' : 'ah');
+      V('vLNote').textContent = vs.lastNote == null ? '–' : noteName(vs.lastNote);
+      V('vLVoices').textContent = vs.voices;
+    } else rack.voice.paramsMoved = false;
     if (drumsVisible()) {
       const now = ctx.currentTime;
       const hits = rack.state.drumHits;
@@ -509,5 +642,5 @@ export function mountSynthUI(roots, rack, { onActivity, onChange } = {}) {
   requestAnimationFrame(frame);
 
   select(0);
-  return { refresh, select, presetName: i => rack.presetNames[i] || '' };
+  return { refresh, select, presetName: i => rack.presetNames[i] || '', voicePresetName: () => rack.voicePreset || '' };
 }

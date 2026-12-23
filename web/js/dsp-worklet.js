@@ -9,6 +9,8 @@
 //   'snap' smoothed values jump to their targets    'off' all notes off (fast)
 //   'cut' drop the queued note-ons from this time on (Stop)
 //   'ping' (id in the time slot): answered with 'pong' once everything before it has arrived
+//   'v' voice param (id, value)
+//   'sn' sung note-on (status, note, velocity, [phoneme ids]): the syllable, then the note
 
 class BeequencerDsp extends AudioWorkletProcessor {
   constructor(options) {
@@ -20,7 +22,7 @@ class BeequencerDsp extends AudioWorkletProcessor {
       if (!data.list) return;
       for (const ev of data.list) {
         if (ev[0] === 'ping') { this.port.postMessage({ type: 'pong', id: ev[1] }); continue; }
-        if (ev[0] === 'cut') this.queue = this.queue.filter(q => !(q[0] === 'm' && (q[2] & 0xF0) === 0x90 && q[1] >= ev[1]));
+        if (ev[0] === 'cut') this.queue = this.queue.filter(q => !((q[0] === 'm' || q[0] === 'sn') && (q[2] & 0xF0) === 0x90 && q[1] >= ev[1]));
         else this.insert(ev);
       }
     };
@@ -49,13 +51,25 @@ class BeequencerDsp extends AudioWorkletProcessor {
       case 'p': ex.dsp_synth_param(ev[2], ev[3], ev[4]); break;
       case 'r': ex.dsp_rack_param(ev[2], ev[3]); break;
       case 'd': ex.dsp_drum_param(ev[2], ev[3], ev[4]); break;
+      case 'v': ex.dsp_voice_param?.(ev[2], ev[3]); break;
+      case 'sn': {
+        const ids = ev[5] || [];
+        if (ex.dsp_syllable) {
+          const buf = new Uint8Array(ex.memory.buffer, ex.dsp_syl_buf(), 12);
+          const n = Math.min(12, ids.length);
+          for (let i = 0; i < n; i++) buf[i] = ids[i];
+          ex.dsp_syllable(n);
+        }
+        ex.dsp_midi(ev[2], ev[3], ev[4]);
+        break;
+      }
       case 'snap': ex.dsp_snap(); break;
       case 'off': ex.dsp_all_off(); break;
     }
   }
 
-  // outputs[0]: the stereo mix; outputs[1..4] (when the node has them): each
-  // source's own mono signal (synth 1-3, drums), for visuals
+  // outputs[0]: the stereo mix; outputs[1..5] (when the node has them): each
+  // source's own mono signal (synth 1-3, drums, voice), for visuals
   renderInto(outputs, from, n) {
     if (n <= 0) return;
     const ex = this.ex;
@@ -64,7 +78,7 @@ class BeequencerDsp extends AudioWorkletProcessor {
     const [l, r] = outputs[0];
     l.set(new Float32Array(mem, ex.dsp_out_l(), n), from);
     if (r) r.set(new Float32Array(mem, ex.dsp_out_r(), n), from);
-    for (let s = 1; s < outputs.length && s <= 4; s++) {
+    for (let s = 1; s < outputs.length && s <= 5; s++) {
       const ch = outputs[s][0];
       if (ch && ex.dsp_source) ch.set(new Float32Array(mem, ex.dsp_source(s - 1), n), from);
     }
@@ -92,7 +106,7 @@ class BeequencerDsp extends AudioWorkletProcessor {
     if (this.reportIn <= 0) {
       this.reportIn = sampleRate / 10;
       const ex = this.ex;
-      this.port.postMessage({ type: 'voices', voices: [ex.dsp_sounding(0), ex.dsp_sounding(1), ex.dsp_sounding(2)] });
+      this.port.postMessage({ type: 'voices', voices: [ex.dsp_sounding(0), ex.dsp_sounding(1), ex.dsp_sounding(2), ex.dsp_sounding(3)] });
     }
     return true;
   }

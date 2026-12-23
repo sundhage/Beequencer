@@ -155,17 +155,59 @@ hit. Clicking the tab expands it again. The setting is remembered.
 
 ## Channels and synths
 
-- Each **start cell** has a **synth / channel** (1–3, or 10 for drum cells). Everything started from it
+- Each **start cell** has a **synth / channel** (1–3, 4 for the singing voice, or 10 for drum cells). Everything started from it
   (forked playheads included) plays on that MIDI channel. The start cell shows it
   as `▶2 …`, and playheads are drawn in that synth's colour.
-- The internal synth is a rack of **three synths** on channels 1–3, plus the drum
-  kit on channel 10, each synth in its own tab (**Synth 1 · 2 · 3**) with its own
-  activity light. They start as a lead, a bass and a pad.
+- The internal synth is a rack of **three synths** on channels 1–3, a **singing
+  voice** on channel 4 and the drum kit on channel 10, each in its own tab
+  (**Synth 1 · 2 · 3 · Voice · Drums**) with its own activity light. The synths
+  start as a lead, a bass and a pad.
 - **💾 Save** (in the header) includes all synth settings (all three synths and the kit
   sounds and levels, CC mappings, effects), and so does the browser autosave. Loading a pattern restores them.
 - With a MIDI output, channels 1–3 go out as is.
 - Old patterns: start cells get the old global channel (if it was 1–3).
 - Synth settings are not part of undo.
+
+## The singing voice (channel 4)
+
+A start cell on **channel 4 · Voice** starts a playhead that sings. Every cell it
+plays sings **its own syllable**, at the cell's pitch, for as long as the note
+lasts: the consonants before the vowel come first, the vowel is held, and the
+consonants after it are sung when the note ends. A **hold** cell keeps the vowel
+going; a **rest** is silent. A cell without a syllable sings "ah".
+
+- **Typing a lyric:** select a voice cell, press **Enter** (or click the
+  **Syllable** field), type, and press **Enter** again: the syllable is kept and
+  the next cell along the path is selected, so `hel` ⏎ `lo` ⏎ `world` ⏎ fills a
+  chain. **Shift+Enter** goes back. The grid shows each cell's syllable, with
+  its pitch and length below.
+- **Spelling:** English, as it sounds: `hel`, `lo`, `world`, `shine`, `night`.
+  Common song words are in a small dictionary (`the`, `you`, `love`, `heart`,
+  `one`…), everything else goes through spelling rules (magic e, vowel teams,
+  soft c and g, silent letters). The field shows the phonemes it will sing. A
+  syllable inside a word can start with `-` (`ba` `-by`: the y says "ee").
+  For full control, write the phonemes in brackets: `[HH AH L OW]` (ARPAbet).
+- **The sound** (Voice tab): a formant synthesizer in C++ (`synth/src/voice.cpp`),
+  in the spirit of Klatt's: a glottal pulse through five formant resonators,
+  filtered noise for s, sh and f, bursts for p, t and k, a nasal resonance for m,
+  n and ng. Controls:
+  - **Robot ↔ human**: from a buzzy, exact, snapping voice (Kraftwerk, Speak &
+    Spell) to a soft glottal source with jitter, breath, a scoop into each note,
+    late vibrato and smooth glides between sounds.
+  - **Male ↔ female**: formant scale, open quotient and breathiness.
+  - breath, brightness, consonant strength, a **choir** of up to 4 detuned
+    voices, vibrato, attack, release, glide, level, pan and the sends.
+  - Presets: Singer, Soprano, Choir, Robot, Kraftwerk, Speak & Spell, Whisper.
+  - **Sing** card: type a line, and each key on its keyboard sings the next
+    syllable.
+- **Parameter changes** in voice cells set the voice's controls (as CCs on
+  channel 4: robot↔human 20, male↔female 21, breath 22, vibrato 23, vibrato rate
+  24, choir 25, detune 26, attack 27, release 28, glide 29, consonants 30,
+  brightness 31, level 32, pan 33, reverb 34, delay 35), so a song can morph from
+  a robot into a choir. CC 1 adds vibrato, CC 7 is volume.
+- With an external MIDI output, channel 4 is plain notes (no syllables).
+- Export: the voice is its own stem (**Voice**). In show mode it gets a green
+  aurora curtain of its own.
 
 ## Exits
 
@@ -388,7 +430,7 @@ in a plugin or on hardware.
 **MIDI the synths respond to:** velocity (loudness and filter brightness),
 **CC1 mod wheel** (vibrato), **pitch bend** (range adjustable), CC74
 brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
-1–3, channel 10 the drum kit.
+1–3, channel 4 the singing voice, channel 10 the drum kit.
 
 ## Editing
 
@@ -472,6 +514,8 @@ tests/engine_tests.cpp           native tests
 synth/include/hexseq/dsp.h       sound engine API: 3 synths, drum kit, reverb, delay, limiter (no deps, no allocation)
 synth/include/hexseq/dspmath.h   small math library (the wasm build has no libm)
 synth/src/dsp.cpp                sound engine implementation
+synth/include/hexseq/voice.h     the singing voice (formant synthesis), synth/src/voice.cpp
+web/js/g2p.js                    English syllables -> phonemes for the voice
 synth/src/dsp_wasm.cpp           flat C API exported to WebAssembly (web/js/dsp-worklet.js hosts it)
 tests/dsp_tests.cpp              native tests for the sound engine
 web/                             the app (index.html), JS, CSS, images, wasm

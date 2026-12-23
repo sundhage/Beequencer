@@ -787,6 +787,7 @@ void Rack::init(float sampleRate)
     sr = clamp_(sampleRate, 8000.f, (float) kMaxSampleRate);
     for (int i = 0; i < kSynths; ++i) synths[i].init(sr, (uint32_t) i + 1u);
     drums.init(sr);
+    voice.init(sr);
     reverb.init(sr);
     delay.init(sr);
     limiter.init(sr);
@@ -830,6 +831,16 @@ void Rack::midi(int status, int d1, int d2)
         if (type == 0x90 && d2 > 0) drums.noteOn(drumForNote(d1), d2);
         return;
     }
+    if (ch == 3) { // the singing voice
+        switch (type) {
+            case 0x90: if (d2 > 0) voice.noteOn(d1, d2); else voice.noteOff(d1); break;
+            case 0x80: voice.noteOff(d1); break;
+            case 0xB0: voice.controlChange(d1, d2); break;
+            case 0xE0: voice.pitchBend(((d2 << 7) | d1) - 8192); break;
+            default: break;
+        }
+        return;
+    }
     if (ch >= kSynths) return;
     Synth& s = synths[ch];
     switch (type) {
@@ -851,11 +862,12 @@ void Rack::snap()
 {
     for (Synth& s : synths) s.snap();
     drums.snap();
+    voice.snap();
     Smooth* all[] = { &revReturn, &master, &kitVolume, &kitReverb, &kitDelay, &delay.time, &delay.feedback, &delay.ret };
     for (Smooth* s : all) s->v = s->target;
 }
 
-void Rack::allOff() { for (Synth& s : synths) s.allOff(true); }
+void Rack::allOff() { for (Synth& s : synths) s.allOff(true); voice.allOff(true); }
 
 void Rack::render(int n, float* outL, float* outR)
 {
@@ -869,6 +881,7 @@ void Rack::render(int n, float* outL, float* outR)
             src[s][i] = (tmpL[i] + tmpR[i]) * 0.5f;
         }
     }
+    voice.render(n, busL, busR, revL, revR, delL, delR, src[4]);
     drums.render(n, kitL, kitR);
     for (int i = 0; i < n; ++i) {
         const float kv = kitVolume.step(), kr = kitReverb.step(), kd = kitDelay.step();

@@ -211,3 +211,71 @@ export function paramToCC(key, v) {
   if (a === 'check') return v ? 127 : 0;
   return specToCC(spec, v);
 }
+
+// ---- the singing voice (channel 4) ------------------------------------------------------
+// In the order of the C++ enum VoiceParam (synth/include/hexseq/voice.h).
+const humanFmt = v => (v <= 0.02 ? 'robot' : v >= 0.98 ? 'human' : `${Math.round(v * 100)}% human`);
+const genderFmt = v => (v <= 0.02 ? 'male' : v >= 0.98 ? 'female' : `${Math.round(v * 100)}% female`);
+export const VOICE_SECTIONS = [
+  { title: 'Character', items: [
+    ['human', 'Robot ↔ human', 0, 1, 0.01, humanFmt],
+    ['gender', 'Male ↔ female', 0, 1, 0.01, genderFmt],
+    ['breath', 'Breath', 0, 1, 0.01, pct],
+    ['brightness', 'Brightness', 0, 1, 0.01, pct],
+    ['consonants', 'Consonants', 0, 2, 0.01, pct],
+  ] },
+  { title: 'Choir & vibrato', items: [
+    ['choir', 'Choir voices', 1, 4, 1, v => (v <= 1 ? 'solo' : `${v} voices`)],
+    ['detune', 'Choir detune', 0, 40, 0.5, cents],
+    ['vibratoDepth', 'Vibrato', 0, 100, 1, cents],
+    ['vibratoRate', 'Vibrato rate', 1, 9, 0.1, v => `${(+v).toFixed(1)}Hz`],
+  ] },
+  { title: 'Notes', items: [
+    ['attack', 'Attack', 0.002, 1, 0, ms, 'log'],
+    ['release', 'Release', 0.01, 3, 0, ms, 'log'],
+    ['glide', 'Glide', 0, 0.5, 0.005, v => (v <= 0 ? 'off' : ms(v))],
+  ] },
+  { title: 'Output', items: [
+    ['level', 'Level', 0, 1.5, 0.01, pct],
+    ['pan', 'Pan', -1, 1, 0.01, panFmt],
+    ['reverbSend', 'Reverb send', 0, 1, 0.01, pct],
+    ['delaySend', 'Delay send', 0, 1, 0.01, pct],
+  ] },
+];
+export const VOICE_DEFAULTS = {
+  human: 0.75, gender: 0, breath: 0.15, vibratoDepth: 25, vibratoRate: 5.2, choir: 1, detune: 12,
+  attack: 0.03, release: 0.25, glide: 0, consonants: 1, brightness: 0.7,
+  level: 1, pan: 0, reverbSend: 0.15, delaySend: 0, maxVoices: 6,
+};
+export const VOICE_KEYS = Object.keys(VOICE_DEFAULTS);           // engine ids, in order
+export const VOICE_SOUND_KEYS = VOICE_KEYS.filter(k => k !== 'maxVoices');
+const VOICE_SPEC = new Map(VOICE_SECTIONS.flatMap(s => s.items.map(i => [i[0], i])));
+export const VOICE_PRESETS = [
+  { name: 'Singer', params: {} },
+  { name: 'Soprano', params: { gender: 1, breath: 0.2, vibratoDepth: 35, brightness: 0.8 } },
+  { name: 'Choir', params: { human: 0.9, choir: 4, detune: 14, breath: 0.25, vibratoDepth: 20, attack: 0.12, release: 0.6, reverbSend: 0.4 } },
+  { name: 'Robot', params: { human: 0, breath: 0, vibratoDepth: 0, brightness: 0.9, attack: 0.005, release: 0.08 } },
+  { name: 'Kraftwerk', params: { human: 0.1, breath: 0.05, vibratoDepth: 0, choir: 2, detune: 6, glide: 0.06, delaySend: 0.25 } },
+  { name: 'Speak & Spell', params: { human: 0.2, gender: 0.5, breath: 0, vibratoDepth: 0, brightness: 1, consonants: 1.5, attack: 0.003, release: 0.03, reverbSend: 0 } },
+  { name: 'Whisper', params: { human: 1, breath: 1, gender: 0.6, vibratoDepth: 0, consonants: 1.3 } },
+];
+export function normalizeVoiceParams(v) {
+  const out = { ...VOICE_DEFAULTS };
+  if (v) for (const k of VOICE_KEYS) if (typeof v[k] === 'number' && isFinite(v[k])) out[k] = v[k];
+  return out;
+}
+
+// Voice cells change the voice by sending CCs on channel 4, like drum cells:
+// CC 20 + the parameter's place in VOICE_SOUND_KEYS (robot↔human 20, male↔female 21...).
+const VOICE_CC_BASE = 20;
+export const voiceParamCC = key => {
+  const i = VOICE_SOUND_KEYS.indexOf(key);
+  return i < 0 ? -1 : VOICE_CC_BASE + i;
+};
+export function voiceParamForCC(cc) {
+  const key = VOICE_SOUND_KEYS[cc - VOICE_CC_BASE];
+  return key ? { key, spec: VOICE_SPEC.get(key) } : null;
+}
+export const VOICE_PARAM_LIST = VOICE_SECTIONS.map(s => ({
+  title: s.title, items: s.items.map(i => ({ cc: voiceParamCC(i[0]), key: i[0], label: i[1] })),
+}));

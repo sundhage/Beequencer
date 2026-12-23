@@ -92,4 +92,12 @@ struct Noise {
     }
 };
 
+// A value that glides to its target (like setTargetAtTime with a short tau)
+struct Smooth {
+    float v = 0, target = 0, coef = 0;
+    void set(float x) { v = target = x; }
+    void to(float x) { target = x; }
+    float step() { v = target + (v - target) * coef; return v; }
+};
+
 } // namespace hexdsp

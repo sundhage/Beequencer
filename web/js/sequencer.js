@@ -1,9 +1,11 @@
 import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
 import { simulate, renderExport, encodeWav, makeZip, fmtDuration, ticksToSec, MAX_MINUTES } from './export.js';
-import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, prefetchSoundEngine } from './synth.js';
+import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, VOICE_CHANNEL, prefetchSoundEngine } from './synth.js';
+import { syllableToPhonemes, cleanSyllable } from './g2p.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
 import { voiceForNote } from './drums.js';
-import { DRUM_IDS, DRUM_NAMES, DRUM_PARAM_LIST, DRUM_DEFAULTS, drumParamForCC, drumParamCC, specFromCC, specToCC } from './synth-params.js';
+import { DRUM_IDS, DRUM_NAMES, DRUM_PARAM_LIST, DRUM_DEFAULTS, drumParamForCC, drumParamCC, specFromCC, specToCC,
+  VOICE_PARAM_LIST, VOICE_DEFAULTS, voiceParamForCC, voiceParamCC } from './synth-params.js';
 import * as H from './hexgrid.js';
 import { makeShareLink, readSharedPattern, clearShareFragment } from './share.js';
 import { createTutor } from './tutorial.js';
@@ -43,10 +45,12 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 const DIR_ARROWS = ['→', '↗', '↖', '←', '↙', '↘'];
 const DRUM_COLOR = '#ff8a5c';
 const DRUM_CH = 10; // the drum channel, as shown (MIDI channel index 9)
-// colour of a channel (1..16 as shown): the synths' colours, coral for drums
-const chColor = ch => (ch === DRUM_CH ? DRUM_COLOR : SYNTH_COLORS[(ch - 1) % SYNTH_COLORS.length]);
+const VOICE_CH = VOICE_CHANNEL + 1; // the singing voice, as shown (4)
+const VOICE_COLOR = '#a6f07a';
+// colour of a channel (1..16 as shown): the synths' colours, green for the voice, coral for drums
+const chColor = ch => (ch === DRUM_CH ? DRUM_COLOR : ch === VOICE_CH ? VOICE_COLOR : SYNTH_COLORS[(ch - 1) % SYNTH_COLORS.length]);
 // the same, fully saturated, for the rings around cells
-const EDGE_COLORS = ['#ffd000', '#00f0d8', '#ff3fa4'];
+const EDGE_COLORS = ['#ffd000', '#00f0d8', '#ff3fa4', '#8cff4a'];
 const edgeColor = ch => (ch === DRUM_CH ? '#ff5a1f' : EDGE_COLORS[(ch - 1) % EDGE_COLORS.length]);
 const DRUM_SHORT = { kick: 'K', snare: 'S', clap: 'Cl', chh: 'HH', ohh: 'OH', perc: 'P', crash: 'Cr' };
 const PH_COLORS = ['#ffcc33', '#4fd1c5', '#f687b3', '#90cdf4', '#f6ad55', '#b794f4', '#68d391', '#fc8181'];
@@ -58,6 +62,7 @@ const keyLabel = c => `${NOTE_NAMES[c.root % 12]}${c.start ? Math.floor(c.root /
 // What a cell shows as its pitch: a step for relative cells, a note name for
 // static ones, a dot for rests.
 const pitchLabel = c => (c.hold ? '⌒' : c.rest ? '·' : c.pitch === 'abs' ? noteName(c.note) : fmtStep(c.step));
+const sylLabel = t => (t.length > 9 ? `${t.slice(0, 8)}…` : t);
 
 // The note a cell would play on its own, for previews. Relative cells depend on
 // the path that leads to them, so only start cells and static notes have one.
@@ -137,6 +142,7 @@ function newCell(q, r, tmpl) {
     start: false,
     params: [],
     drums: [],                    // drum cell: drums hit by playheads on channel 10 (see DRUM_IDS)
+    syl: '',                      // the syllable the voice (channel 4) sings here ('' = "ah")
   };
 }
 
@@ -177,6 +183,10 @@ function worldOf(c) {
   return drum ? (set.size > 1 ? 'both' : 'drum') : 'synth';
 }
 const isDrumCell = c => worldOf(c) === 'drum';
+// reached by the voice (channel 4): the cell has a syllable to sing
+const isVoiceCell = c => !!reach.get(key(c.q, c.r))?.has(VOICE_CH);
+// only the voice reaches it: its parameter changes are voice parameters
+const isVoiceOnlyCell = c => { const set = reach.get(key(c.q, c.r)); return !!set && set.size === 1 && set.has(VOICE_CH); };
 const drumLabel = c => {
   const ds = DRUM_IDS.filter(id => c.drums?.includes(id));
   if (!ds.length) return '·';
@@ -828,10 +838,13 @@ function renderGrid() {
     }
 
     const drum = world === 'drum';
-    const main = el('text', { x, y: y + 1, class: (drum ? `note drums${c.drums?.length ? '' : ' rest'}` : `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}`) }, gLabels);
-    main.textContent = drum ? drumLabel(c) : pitchLabel(c);
+    // voice cells show their syllable, with the pitch next to the length below
+    const sung = !drum && !c.rest && !c.hold && c.syl && isVoiceCell(c);
+    const main = el('text', { x, y: y + 1, class: (drum ? `note drums${c.drums?.length ? '' : ' rest'}` : sung ? 'note syl' : `note ${c.hold ? 'hold' : c.rest ? 'rest' : c.pitch}`) }, gLabels);
+    main.textContent = drum ? drumLabel(c) : sung ? sylLabel(c.syl) : pitchLabel(c);
+    if (sung && c.syl.length > 5) main.style.fontSize = `${Math.max(8, 13 - (c.syl.length - 5) * 1.1)}px`;
     const sub = el('text', { x, y: y + 15, class: 'dur' }, gLabels);
-    sub.textContent = cellDurLabel(c) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
+    sub.textContent = (sung ? `${pitchLabel(c)} · ` : '') + cellDurLabel(c) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
     const top = el('text', { x, y: y - 15, class: (c.start || c.setScale ? 'mode key' : 'mode') }, gLabels);
     const drumStart = c.start && c.channel === DRUM_CH;
     top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${NOTE_NAMES[c.root % 12]}${Math.floor(c.root / 12) - 1}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : '';
@@ -1274,8 +1287,11 @@ function renderPanel() {
   wh.className = `hint small worldhint ${world}`;
   wh.textContent = world === 'both'
     ? 'Conflict: this cell is reached from a drum start cell and a synth start cell. Drum playheads hit its drums, synth playheads play its notes. Keep the two apart.'
-    : world === 'none' ? 'No start cell reaches this cell yet. Connect it to a synth start cell (1–3) or a drum start cell (10).' : '';
-  $('pitchLegend').textContent = drum ? 'Drums' : 'Pitch';
+    : world === 'none' ? 'No start cell reaches this cell yet. Connect it to a synth start cell (1–3), a voice start cell (4) or a drum start cell (10).' : '';
+  $('pitchLegend').textContent = drum ? 'Drums' : isVoiceCell(c) ? 'Pitch & syllable' : 'Pitch';
+  $('sylRow').hidden = drum || !isVoiceCell(c);
+  if (document.activeElement !== $('fSyl')) $('fSyl').value = c.syl || '';
+  showSylPhonemes(c.syl);
   $('pitchOnly').hidden = drum;
   $('drumPick').hidden = !drum;
   $('gateRow').hidden = drum;
@@ -1432,6 +1448,12 @@ function renderCycleList(c) {
 
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
 
+function showSylPhonemes(text) {
+  const ph = syllableToPhonemes(text);
+  $('fSylPh').textContent = text ? (ph.length ? ph.join(' ').toLowerCase() : '?') : '';
+  $('fSylPh').title = 'How the voice will pronounce it (ARPAbet phonemes)';
+}
+
 function showVelocity(c) {
   const f = $('fVel');
   $('fVelRel').checked = !!c.velRel;
@@ -1477,6 +1499,7 @@ function renderParams(c) {
   box.replaceChildren();
   multiParamsHint(c, box);
   if (isDrumCell(c)) { renderDrumParams(c, box); return; }
+  if (isVoiceOnlyCell(c)) { renderDrumParams(c, box, VOICE_PARAMS); return; }
   c.params.forEach((p, i) => {
     const row = document.createElement('div');
     row.className = 'param';
@@ -1543,23 +1566,32 @@ function renderParams(c) {
 }
 
 // Drum cells change drum sounds: each change is a CC on channel 10 (see
-// drumParamForCC), shown here as the drum parameter and its value.
-function renderDrumParams(c, box) {
+// drumParamForCC), shown here as the drum parameter and its value. Voice
+// cells do the same with the voice's parameters on channel 4 (VOICE_PARAMS).
+const DRUM_PARAMS = {
+  list: DRUM_PARAM_LIST, forCC: drumParamForCC, fallback: () => drumParamCC('kick', 'pitch'),
+  def: m => DRUM_DEFAULTS[m.id][m.key],
+};
+const VOICE_PARAMS = {
+  list: VOICE_PARAM_LIST, forCC: voiceParamForCC, fallback: () => voiceParamCC('human'),
+  def: m => VOICE_DEFAULTS[m.key],
+};
+function renderDrumParams(c, box, kind = DRUM_PARAMS) {
   const done = opts => { spreadParams(c); commit(opts); };
   c.params.forEach((p, i) => {
     const row = document.createElement('div');
     row.className = 'param drumparam';
-    let m = drumParamForCC(p.cc);
+    let m = kind.forCC(p.cc);
     const sel = document.createElement('select');
-    for (const g of DRUM_PARAM_LIST) {
+    for (const g of kind.list) {
       const og = document.createElement('optgroup'); og.label = g.title;
-      for (const it of g.items) og.appendChild(new Option(`${g.title} · ${it.label}`, it.cc));
+      for (const it of g.items) og.appendChild(new Option(kind === DRUM_PARAMS ? `${g.title} · ${it.label}` : it.label, it.cc));
       sel.appendChild(og);
     }
-    if (!m) { p.cc = drumParamCC('kick', 'pitch'); m = drumParamForCC(p.cc); }
+    if (!m || p.type !== 'cc') { p.type = 'cc'; p.cc = kind.fallback(); m = kind.forCC(p.cc); }
     sel.value = String(p.cc);
-    const neutral = () => (p.rel ? 0 : specToCC(m.spec, DRUM_DEFAULTS[m.id][m.key]));
-    sel.addEventListener('change', () => { p.type = 'cc'; p.cc = +sel.value; m = drumParamForCC(p.cc); p.value = neutral(); done(); });
+    const neutral = () => (p.rel ? 0 : specToCC(m.spec, kind.def(m)));
+    sel.addEventListener('change', () => { p.type = 'cc'; p.cc = +sel.value; m = kind.forCC(p.cc); p.value = neutral(); done(); });
 
     const val = document.createElement('input');
     val.type = 'range';
@@ -1644,7 +1676,7 @@ function bindPanel() {
   $('fSetLife').addEventListener('change', withCell(c => { c.setLife = $('fSetLife').checked; commit(); }));
   $('fChannel').addEventListener('change', withCell(c => {
     const v = +$('fChannel').value;
-    c.channel = v === DRUM_CH ? DRUM_CH : clampInt(v, 1, RACK_SIZE, 1); // synths 1-3, or drums
+    c.channel = v === DRUM_CH || v === VOICE_CH ? v : clampInt(v, 1, RACK_SIZE, 1); // synths 1-3, the voice, or drums
     commit(); preview(c);
   }));
   $('fVel').addEventListener('input', withCell(c => {
@@ -1653,6 +1685,28 @@ function bindPanel() {
   }));
   $('fVel').addEventListener('dblclick', withCell(c => { if (c.velRel) { c.velStep = 0; commit(); } }));
   $('fVelRel').addEventListener('change', withCell(c => { c.velRel = $('fVelRel').checked; commit(); }));
+  // the syllable: the grid follows while typing; Enter keeps it and goes on to the next cell
+  $('fSyl').addEventListener('input', withCell(c => {
+    c.syl = cleanSyllable($('fSyl').value);
+    showSylPhonemes(c.syl);
+    if (!batching) renderGrid();
+  }));
+  $('fSyl').addEventListener('change', () => { const c = selectedCell(); commit({ redrawPanel: false }); if (c) preview(c); });
+  $('fSyl').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== 'Tab') return;
+    const c = selectedCell();
+    if (!c || state.selection.size !== 1) return;
+    e.preventDefault();
+    c.syl = cleanSyllable($('fSyl').value);
+    const next = nextCellOnPath(c, e.shiftKey);
+    if (next) selectOnly(key(next.q, next.r));
+    commit();
+    preview(next || c);
+    $('fSyl').value = (next || c).syl || '';
+    $('fSyl').focus();
+    $('fSyl').select();
+    if (!next) setStatus('End of the path');
+  });
   $('fVel').addEventListener('change', () => commit({ redrawPanel: false }));
   $('fGate').addEventListener('input', withCell(c => { c.gate = +$('fGate').value; $('oGate').textContent = c.gate + '%'; }));
   $('fGate').addEventListener('change', () => commit({ redrawPanel: false }));
@@ -1668,6 +1722,9 @@ function bindPanel() {
     if (isDrumCell(c)) {
       const cc = drumParamCC('kick', 'pitch');
       c.params.push({ type: 'cc', cc, value: specToCC(drumParamForCC(cc).spec, 0), ramp: false, rel: false });
+    } else if (isVoiceOnlyCell(c)) {
+      const cc = voiceParamCC('human');
+      c.params.push({ type: 'cc', cc, value: specToCC(voiceParamForCC(cc).spec, VOICE_DEFAULTS.human), ramp: false, rel: false });
     } else c.params.push({ type: 'cc', cc: 1, value: 64, ramp: false, rel: false });
     commit();
   }));
@@ -1742,7 +1799,7 @@ function bindPanel() {
 const TAB_KEY = 'hexseq.tab';
 // Bottom pane tabs: Synth 1-3, the drum sequencer, the drum sounds and the
 // shared effects. Everything but the drum sequencer lives in #synthPane.
-const BOTTOM_TABS = ['synth0', 'synth1', 'synth2', 'drums', 'fx'];
+const BOTTOM_TABS = ['synth0', 'synth1', 'synth2', 'voice', 'drums', 'fx'];
 let bottomTab = 'synth0';
 function showTab(name) {
   if (name === 'synth') name = 'synth0';       // older saved tab names
@@ -1758,13 +1815,16 @@ function showTab(name) {
 
 // preset names under the synth tabs, activity lights on the tabs
 function syncSynthTabLabels() {
-  document.querySelectorAll('.synthbtab small').forEach((el, i) => {
+  document.querySelectorAll('.synthbtab small').forEach(el => {
+    const tab = el.closest('.btab').dataset.btab;
+    if (tab === 'voice') { el.textContent = rack?.voicePreset ?? state.synthSettings?.voice?.preset ?? ''; return; }
+    const i = +tab.slice(5);
     el.textContent = synthUI?.presetName(i) || state.synthSettings?.synths?.[i]?.preset || '';
   });
 }
 const tabLedTimers = {};
 function flashTabLed(ch) {
-  const tab = ch === 9 ? 'drums' : ch < 3 ? `synth${ch}` : null;
+  const tab = ch === 9 ? 'drums' : ch === VOICE_CHANNEL ? 'voice' : ch < 3 ? `synth${ch}` : null;
   const led = tab && document.querySelector(`.btab[data-btab="${tab}"] .led`);
   if (!led) return;
   led.classList.add('on');
@@ -2000,6 +2060,25 @@ function arrowDir(keyName, r) {
   }
 }
 
+// The cell a playhead goes to after c (its first exit, in cycle order), or with
+// back = true the cell that leads here: for typing a lyric cell by cell.
+function nextCellOnPath(c, back = false) {
+  if (back) {
+    for (const o of state.cells.values()) {
+      if (o === c) continue;
+      const d = o.exits.findIndex((on, d) => on && key(...H.neighbor(o.q, o.r, d)) === key(c.q, c.r));
+      if (d >= 0) return o;
+    }
+    return null;
+  }
+  const dirs = c.mode === 'cycle' ? H.cycleSeq(c) : c.exits.map((on, d) => (on ? d : -1)).filter(d => d >= 0);
+  for (const d of dirs) {
+    const n = state.cells.get(key(...H.neighbor(c.q, c.r, d)));
+    if (n && n !== c) return n;
+  }
+  return null;
+}
+
 // ←→↑↓: select the nearest cell that way (looking up to 16 hexes along)
 function moveSelectionByKey(keyName) {
   const c = selectedCell();
@@ -2069,6 +2148,11 @@ function onKey(e) {
     return;
   }
   switch (e.key) {
+    case 'Enter': { // a voice cell: type its syllable
+      const c = selectedCell();
+      if (c && isVoiceCell(c) && !isDrumCell(c)) { e.preventDefault(); $('fSyl').focus(); $('fSyl').select(); }
+      break;
+    }
     case ' ':
       e.preventDefault();
       transport.playing ? stop() : play();
@@ -2174,7 +2258,7 @@ function ensureAudio() {
     rack.applySettings(state.synthSettings);
     rack.setTempo(state.bpm); // delay time follows the tempo
     // The Synth tab's controls; changes are saved with the pattern
-    synthUI = mountSynthUI({ synth: $('synthUI'), drums: $('drumUI'), fx: $('fxUI') }, rack, {
+    synthUI = mountSynthUI({ synth: $('synthUI'), drums: $('drumUI'), voice: $('voiceUI'), fx: $('fxUI') }, rack, {
       onChange: settings => { state.synthSettings = settings; saveLocal(); syncSynthTabLabels(); },
       onActivity: flashTabLed,
     });
@@ -2212,10 +2296,11 @@ async function audioClockReady() {
 }
 
 // timeSec is on the performance.now() clock, in seconds
-function sendMidi(bytes, timeSec) {
+// syl: the syllable a voice note-on sings (internal voice only)
+function sendMidi(bytes, timeSec, syl) {
   const out = state.output;
   if (out === 'internal') {
-    if (rack) rack.handleMidi(bytes, timeSec + transport.audioOffset);
+    if (rack) rack.handleMidi(bytes, timeSec + transport.audioOffset, syl);
   } else {
     const port = midiAccess?.outputs.get(out);
     if (port) port.send(bytes, Math.max(0, timeSec * 1000));
@@ -2223,7 +2308,7 @@ function sendMidi(bytes, timeSec) {
 }
 
 function allNotesOff(at = nowSec()) {
-  for (let ch = 0; ch < RACK_SIZE; ch++) {
+  for (const ch of [...Array(RACK_SIZE).keys(), VOICE_CHANNEL]) {
     sendMidi([0xB0 | ch, 123, 0], at);
     sendMidi([0xE0 | ch, 0, 64], at);   // pitch bend centre
     sendMidi([0xB0 | ch, 1, 0], at);    // mod wheel off
@@ -2269,8 +2354,8 @@ function preview(c) {
   endPreview();
   const ch = previewChannel(c);
   const vel = c.velRel ? Math.min(127, Math.max(1, 100 + (c.velStep | 0))) : c.vel;
-  sendMidi([0x90 | ch, note, vel], nowSec());
-  preview_ = { ch, note, timer: setTimeout(endPreview, 220) };
+  sendMidi([0x90 | ch, note, vel], nowSec(), c.syl);
+  preview_ = { ch, note, timer: setTimeout(endPreview, ch === VOICE_CHANNEL ? 380 : 220) };
 }
 
 // ---------------------------------------------------------------------------
@@ -2421,7 +2506,7 @@ function schedule() {
       const t = tickToTime(e.tick);
       transport.lastEventTime = Math.max(transport.lastEventTime, t);
       if (e.kind === EVENT_MIDI) {
-        sendMidi(midiBytes(e), t);
+        sendMidi(midiBytes(e), t, e.d === 1 && (e.a & 0x0F) === VOICE_CHANNEL ? state.cells.get(key(e.e, e.f))?.syl : undefined);
         if ((e.a & 0xF0) === 0x90 && e.c > 0) {
           if ((e.a & 0x0F) === DRUM_CH - 1) visQueue.push({ t, type: 'drum', note: e.b, vel: e.c });
           else if (show?.isOpen()) visQueue.push({ t, type: 'note', ch: e.a & 0x0F, note: e.b, vel: e.c });
@@ -2870,7 +2955,7 @@ async function openShow() {
         }
         return srcAnalysers;
       },
-      sourceColors: [edgeColor(1), edgeColor(2), edgeColor(3), edgeColor(DRUM_CH)],
+      sourceColors: [edgeColor(1), edgeColor(2), edgeColor(3), edgeColor(DRUM_CH), edgeColor(VOICE_CH)],
       isPlaying: () => transport.playing || transport.starting,
       onPlayStop: () => { if (transport.playing) stop(); else play().then(() => show.sync()); show.sync(); },
       onExit: closeShow,

@@ -9,7 +9,7 @@ add_library(hexseq_engine STATIC engine/src/engine.cpp)
 target_include_directories(hexseq_engine PUBLIC engine/include)
 
 # The sound engine (synths, drums, effects): plain C++ too.
-add_library(hexseq_dsp STATIC synth/src/dsp.cpp)
+add_library(hexseq_dsp STATIC synth/src/dsp.cpp synth/src/voice.cpp)
 target_include_directories(hexseq_dsp PUBLIC synth/include)
 
 add_executable(hexseq_tests tests/engine_tests.cpp)
