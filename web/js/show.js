@@ -241,7 +241,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
         for (let m = Math.max(0, j - 5); m <= Math.min(WAVE_N - 1, j + 5); m++) { const wgt = 6 - Math.abs(m - j); v += a.raw[m] * wgt; n += wgt; }
         a.wave[j] += (v / n - a.wave[j]) * kT;
       }
-      const target = Math.min(1, rms * 9);
+      const target = Math.min(1, rms * (i === 3 ? 4.5 : 9)); // drums are loud and spiky: half as strong
       a.level += (target - a.level) * (target > a.level ? 1 - Math.exp(-dt * 5) : 1 - Math.exp(-dt * 0.9));
       for (const ly of a.layers) {
         ly.mat.uniforms.uLevel.value = a.level;
@@ -434,12 +434,13 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
   function fire(p, cs, color) {
     const x = cs ? cs.x : bounds.cx, z = cs ? cs.z : bounds.cz, y = cs ? cs.h : 0.5;
     const v = (p.vel ?? 100) / 127;
-    if (cs) { cs.vh += 9 + 14 * v; cs.glow = 1.2; }
+    const drum = p.drum !== undefined;
+    if (cs) { cs.vh += (9 + 14 * v) * (drum ? 0.5 : 1); cs.glow = Math.max(cs.glow, drum ? 0.6 : 1.2); }
     if (p.drum !== undefined) {
-      if (KICKS.has(p.drum)) { shock(x, z, color, 5 + 4 * v, 0.6); kick = Math.max(kick, 0.4 + v * 0.4); floorPulse = 0.7; }
-      else if (SNARES.has(p.drum)) { sparkBurst(x, y + 0.5, z, color, 30, 6, 0.6, 0.28); }
-      else if (p.drum === 49 || p.drum === 57) { sparkBurst(x, y + 1, z, new Color('#fff6d0'), 70, 9, 1.4, 0.3); }
-      else { sparkBurst(x, y + 0.4, z, new Color('#e8f6ff'), 10, 4, 0.4, 0.22); }
+      if (KICKS.has(p.drum)) { shock(x, z, color, 4 + 3 * v, 0.55); kick = Math.max(kick, 0.2 + v * 0.2); floorPulse = 0.3; }
+      else if (SNARES.has(p.drum)) { sparkBurst(x, y + 0.5, z, color, 16, 5, 0.5, 0.24); }
+      else if (p.drum === 49 || p.drum === 57) { sparkBurst(x, y + 1, z, new Color('#fff6d0'), 35, 8, 1.2, 0.26); }
+      else { sparkBurst(x, y + 0.4, z, new Color('#e8f6ff'), 6, 3.5, 0.35, 0.18); }
       return;
     }
     // a rocket: higher notes fly higher, louder ones faster and with more sparks
@@ -523,7 +524,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     // the kick: a small push
     const shake = kick * 0.06;
     camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
-    const fov = (s.mode === 'low' ? 56 : 50) - kick * 1.5 - bass * 1.5;
+    const fov = (s.mode === 'low' ? 56 : 50) - kick * 1.0 - bass * 0.6;
     camera.fov += (fov - camera.fov) * ease(4);
     camera.updateProjectionMatrix();
     camera.lookAt(s.tgt);
@@ -541,7 +542,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     floorPulse *= Math.exp(-dt * 4);
 
     // cells: spring back to their height, glow fades
-    const pulse = level * 0.5 + bass * 0.4;
+    const pulse = level * 0.35 + bass * 0.15;
     for (let i = 0; i < cellState.length; i++) {
       const cs = cellState[i];
       cs.vh += (cs.base - cs.h) * 90 * dt - cs.vh * 9 * dt;
@@ -610,13 +611,13 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
       if (u >= 1) { w.m.visible = false; continue; }
       const s = 1 + u * w.size;
       w.m.scale.set(s, 1, s);
-      w.m.material.opacity = (1 - u) * (1 - u) * 0.55;
+      w.m.material.opacity = (1 - u) * (1 - u) * 0.3;
     }
 
-    floorMat.uniforms.uPulse.value = floorPulse * 0.8 + bass * 0.5;
+    floorMat.uniforms.uPulse.value = floorPulse * 0.6 + bass * 0.2;
     starMat.uniforms.uLevel.value = level;
     stars.rotation.y += dt * (0.01 + level * 0.05);
-    bloom.strength = 0.1 + level * 0.25 + kick * 0.15;
+    bloom.strength = 0.1 + level * 0.15 + kick * 0.05;
     direct(dt);
     composer.render(dt);
   }
