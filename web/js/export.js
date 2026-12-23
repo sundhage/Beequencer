@@ -7,6 +7,7 @@ import { SynthRack, DELAY_DIVS } from './synth.js';
 
 export const MAX_MINUTES = 30;       // longest export; also how far we look for an end
 const START = 0.02;                  // a hair of silence before the first note (s)
+const VOICE_START = 0.3;             // with the voice: room for the consonants before the first beat (VOICE_MAX_LEAD)
 
 export const STEM_NAMES = { 0: 'Synth 1', 1: 'Synth 2', 2: 'Synth 3', 3: 'Voice', 9: 'Drums' };
 
@@ -49,7 +50,8 @@ function tailSeconds(s, bpm) {
 // Renders events into a stereo buffer: { left, right, sampleRate, peak }.
 // channels: MIDI channels to include (null = all). limiter: master limiter on.
 // syllableAt(q, r): what a voice note-on from that cell sings.
-async function renderOnce({ events, endSec, tail, bpm, ppq, settings, channels, limiter, sampleRate, syllableAt, onProgress }) {
+async function renderOnce({ events, endSec, tail, bpm, ppq, settings, channels, limiter, sampleRate, syllableAt, start = START, onProgress }) {
+  const START = start;
   const total = START + endSec + tail;
   const ctx = new OfflineAudioContext(2, Math.ceil(total * sampleRate), sampleRate);
   const rack = new SynthRack(ctx);
@@ -95,13 +97,15 @@ export async function renderExport(opts) {
   const jobs = mode === 'stems'
     ? sim.channels.map(ch => ({ name: STEM_NAMES[ch] || `Channel ${ch + 1}`, channels: [ch], limiter: false }))
     : [{ name: 'Mix', channels: null, limiter: true }];
+  // the voice sings consonants before the beat: leave room for the first ones
+  const start = sim.channels.includes(3) ? VOICE_START : START;
   const syl = new Map([...cells].map(c => [`${c.q},${c.r}`, c.syl || '']));
   const syllableAt = (q, r) => syl.get(`${q},${r}`);
   const out = [];
   for (const [i, job] of jobs.entries()) {
     const r = await renderOnce({
       events: sim.events, endSec, tail, bpm: seq.bpm, ppq: sim.ppq, settings, channels: job.channels,
-      limiter: job.limiter, sampleRate, syllableAt,
+      limiter: job.limiter, sampleRate, syllableAt, start,
       onProgress: f => onProgress?.((i + f) / jobs.length, job.name),
     });
     out.push(r ? { ...job, ...r } : null);

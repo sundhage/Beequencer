@@ -242,11 +242,17 @@ export const VOICE_SECTIONS = [
     ['reverbSend', 'Reverb send', 0, 1, 0.01, pct],
     ['delaySend', 'Delay send', 0, 1, 0.01, pct],
   ] },
+  { title: 'Timing', items: [
+    ['autoLead', 'Vowel on the beat', 'check'],
+    ['lead', 'Lead', -50, 150, 1, v => (Math.round(v) === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}ms`)],
+  ] },
 ];
 export const VOICE_DEFAULTS = {
   human: 0.75, gender: 0, breath: 0.15, vibratoDepth: 25, vibratoRate: 5.2, choir: 1, detune: 12,
   attack: 0.03, release: 0.25, glide: 0, consonants: 1, brightness: 0.7,
   level: 1, pan: 0, reverbSend: 0.15, delaySend: 0, legato: 1, maxVoices: 6,
+  // timing, used by the JS side only (after maxVoices: not engine parameters)
+  autoLead: 1, lead: 0,
 };
 export const VOICE_KEYS = Object.keys(VOICE_DEFAULTS);           // engine ids, in order
 export const VOICE_SOUND_KEYS = VOICE_KEYS.filter(k => k !== 'maxVoices');
@@ -272,7 +278,7 @@ export function normalizeVoiceParams(v) {
 // Voice cells change the voice by sending CCs on channel 4, like drum cells:
 // CC 20 + the parameter's place among the sliders (robot↔human 20, male↔female 21...).
 const VOICE_CC_BASE = 20;
-const VOICE_CC_KEYS = VOICE_SOUND_KEYS.filter(k => typeof VOICE_SPEC.get(k)?.[2] === 'number');
+const VOICE_CC_KEYS = VOICE_SOUND_KEYS.filter(k => typeof VOICE_SPEC.get(k)?.[2] === 'number' && k !== 'lead');
 export const voiceParamCC = key => {
   const i = VOICE_CC_KEYS.indexOf(key);
   return i < 0 ? -1 : VOICE_CC_BASE + i;

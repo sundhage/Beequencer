@@ -182,6 +182,15 @@ lead straight into the next one, the formants and level carry on and the pitch
 slides over (quicker for a robot, smoother for a human). Lower gates give
 separate notes. **Legato at 100% gate** in the Voice tab switches it off.
 
+**Timing:** consonants before a vowel take time (the "str" of *street* is about
+0.2 s), and the beat is heard where the syllable gets voiced. So with **Vowel on
+the beat** (Voice tab, on by default) each voice note is sent early by its own
+syllable's lead-in (in legato also the previous syllable's closing consonants),
+up to 0.3 s. **Lead** adds or takes off a fixed amount on top (−50 to +150 ms).
+With voice cells, Play starts 0.3 s later and the sequencer looks that much
+further ahead; an export with the voice starts with 0.3 s of room for the first
+consonants.
+
 - **Typing a lyric:** select a voice cell, press **Enter** (or click the
   **Syllable** field), type, and press **Enter** again: the syllable is kept and
   the next cell along the path is selected, so `hel` ⏎ `lo` ⏎ `world` ⏎ fills a

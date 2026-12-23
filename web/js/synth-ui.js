@@ -428,6 +428,8 @@ export function mountSynthUI(roots, rack, { onActivity, onChange } = {}) {
       for (const spec of sec.items) {
         const c = makeControl(spec, (k, v) => voice.setParam(k, v), () => { markVoiceEdited(); changed(); }, k => VOICE_DEFAULTS[k]);
         if (voiceParamCC(spec[0]) >= 0) c.row.title = `CC ${voiceParamCC(spec[0])} from a cell on channel 4`;
+        else if (spec[0] === 'autoLead') c.row.title = 'Sends each note early by its syllable\'s consonants before the vowel, so the vowel is on the beat';
+        else if (spec[0] === 'lead') c.row.title = 'Extra time the voice is sent early (+) or late (−), on top of the above';
         else if (spec[0] === 'legato') c.row.title = 'A note that starts as the previous one ends (gate 100%, or a hold) glides on from it: no new attack, the formants and pitch slide over';
         d.appendChild(c.row);
         singControls.set(spec[0], c);

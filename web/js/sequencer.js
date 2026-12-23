@@ -1,6 +1,6 @@
 import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
 import { simulate, renderExport, encodeWav, makeZip, fmtDuration, ticksToSec, MAX_MINUTES } from './export.js';
-import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, VOICE_CHANNEL, prefetchSoundEngine } from './synth.js';
+import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, VOICE_CHANNEL, VOICE_MAX_LEAD, prefetchSoundEngine } from './synth.js';
 import { syllableToPhonemes, cleanSyllable } from './g2p.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
 import { voiceForNote } from './drums.js';
@@ -25,6 +25,9 @@ const MAX_ZOOM = 3;
 const DRAW_EMPTY_LIMIT = 6000;  // most empty hexes drawn at once (only the visible part of the area)
 const HEX = 42;           // hex size in SVG units (centre to corner); text stays the same size, so this sets the room around it
 const LOOKAHEAD = 0.12;   // seconds rendered ahead
+// With voice cells, further: the voice sends notes early so the vowel is on the beat
+const voiceInUse = () => state.output === 'internal' && [...state.cells.values()].some(c => c.start && c.channel === VOICE_CH);
+const lookahead = () => LOOKAHEAD + (transport.voiceLead || 0);
 const TICK_MS = 25;       // scheduler interval
 const STORAGE_KEY = 'hexseq.pattern.v1';
 
@@ -2473,7 +2476,8 @@ async function play() {
   engine.sync(state.cells.values(), state);
   engine.start(state.seed);
   transport.anchorTick = 0;
-  transport.anchorTime = nowSec() + 0.06;
+  transport.voiceLead = voiceInUse() ? VOICE_MAX_LEAD : 0;
+  transport.anchorTime = nowSec() + 0.06 + transport.voiceLead;
   transport.renderedTick = 0;
   transport.lastEventTime = transport.anchorTime;
   transport.playing = true;
@@ -2498,7 +2502,9 @@ function schedule() {
     const err = off - transport.audioOffset;
     transport.audioOffset += Math.abs(err) > 0.02 ? err : err * 0.1;
   }
-  const toTick = timeToTick(nowSec() + LOOKAHEAD);
+  // a voice start cell added while playing: look further ahead from now on
+  if (!transport.voiceLead && voiceInUse()) transport.voiceLead = VOICE_MAX_LEAD;
+  const toTick = timeToTick(nowSec() + lookahead());
   if (toTick > transport.renderedTick) {
     const events = engine.render(toTick);
     transport.renderedTick = toTick;
@@ -2544,7 +2550,7 @@ function scheduleSoundReset() {
   clearTimeout(soundResetTimer);
   if (!rack) return;
   const tail = Math.max(0.1, ...rack.synths.map(s => s.params.release * 1.25), 2.2 * rack.drums.params.crash.decay);
-  soundResetTimer = setTimeout(() => { if (!transport.playing) resetSounds(); }, (LOOKAHEAD + tail + 0.05) * 1000);
+  soundResetTimer = setTimeout(() => { if (!transport.playing) resetSounds(); }, (lookahead() + tail + 0.05) * 1000);
 }
 
 function stop({ finished = false } = {}) {
@@ -2557,7 +2563,7 @@ function stop({ finished = false } = {}) {
   // Events up to LOOKAHEAD ahead are already scheduled downstream; silence
   // now and again just after that window.
   allNotesOff(t);
-  allNotesOff(t + LOOKAHEAD + 0.02);
+  allNotesOff(t + lookahead() + 0.02);
   visQueue.length = 0;
   playheads.clear();
   playheadsDirty = true;

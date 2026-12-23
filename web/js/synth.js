@@ -2,7 +2,7 @@ import { DrumKit } from './drums.js';
 import { FACTORY_PRESETS, RACK_PRESETS } from './presets.js';
 import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams, paramToCC,
   VOICE_KEYS, VOICE_SOUND_KEYS, normalizeVoiceParams, voiceParamForCC, specFromCC, specToCC, voiceParamCC } from './synth-params.js';
-import { syllableIds } from './g2p.js';
+import { syllableIds, syllableToPhonemes, syllableTiming } from './g2p.js';
 
 export { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS };
 
@@ -84,6 +84,7 @@ export const FX_DEFAULTS = {
 
 export const RACK_SIZE = 3;
 export const VOICE_CHANNEL = 3;   // MIDI channel index of the singing voice (shown as 4)
+export const VOICE_MAX_LEAD = 0.3; // seconds a voice note may be sent early (the sequencer looks this much further ahead)
 
 // Full parameter set for a preset (defaults + the preset's changes).
 export function presetParams(name) {
@@ -264,6 +265,12 @@ export class Synth {
 // The singing voice on channel 4 (synth/src/voice.cpp). A note-on sings the
 // syllable given with it (handleMidi's third argument: text like "hel"); CC 20-35
 // set its parameters (see voiceParamCC), CC 1 adds vibrato, CC 7 is volume.
+//
+// Timing: consonants before a vowel take time (the "str" of "street" ~0.2 s),
+// and the beat is heard where the vowel starts. So each note is sent early by
+// its syllable's onset (plus, in legato, the previous syllable's closing
+// consonants, which are sung first), and by the Lead setting on top. A note-off
+// at the moment of the next note-on moves with it, so legato still meets.
 
 export class Voice {
   constructor(rack) {
@@ -274,11 +281,15 @@ export class Voice {
     this.state = { lastNote: null, lastVelocity: 0, lastSyllable: '', voices: 0 };
     this.paramsMoved = false;
     this.displayQueue = [];
-    this._ids = new Map();       // syllable text -> phoneme ids (cache)
+    this._ids = new Map();       // syllable text -> { ids, onset, coda } (cache)
+    this._pendingOffs = [];      // note-offs waiting to see whether a note-on follows at the same time
+    this._lead = new Map();      // note -> how early its note-on was sent (its note-off follows)
+    this._syl = new Map();       // note -> its syllable's timing
     for (const k of VOICE_KEYS) this.setParam(k, this.params[k]);
   }
 
   setParam(name, value, t = 0) {
+    if (name === 'autoLead' || name === 'lead') { this.params[name] = typeof value === 'boolean' ? +value : value; return; } // timing: here only
     const id = VOICE_KEYS.indexOf(name);
     if (id < 0) return;
     this.params[name] = typeof value === 'boolean' ? +value : value;
@@ -291,22 +302,54 @@ export class Voice {
 
   soundParams() { return Object.fromEntries(VOICE_SOUND_KEYS.map(k => [k, this.params[k]])); }
 
-  idsOf(syllable) {
+  sylOf(syllable) {
     const key = syllable || '';
-    let ids = this._ids.get(key);
-    if (!ids) {
-      ids = syllableIds(key);
+    let v = this._ids.get(key);
+    if (!v) {
+      v = { ids: syllableIds(key), ...syllableTiming(syllableToPhonemes(key)) };
       if (this._ids.size > 500) this._ids.clear();
-      this._ids.set(key, ids);
+      this._ids.set(key, v);
     }
-    return ids;
+    return v;
+  }
+  idsOf(syllable) { return this.sylOf(syllable).ids; }
+
+  // how early a note-on is sent: its onset (+ the previous syllable's coda in legato) + Lead
+  leadFor(syl, prev) {
+    const auto = this.params.autoLead ? syl.onset + (prev ? prev.coda : 0) : 0;
+    return Math.max(-0.05, Math.min(VOICE_MAX_LEAD, auto + (this.params.lead || 0) / 1000));
+  }
+
+  _sendOff(note, t) {
+    this.rack._send(['m', Math.max(0, t), 0x80 | this.channel, note, 0]);
+  }
+
+  _flushOffs() {
+    const list = this._pendingOffs;
+    this._pendingOffs = [];
+    for (const o of list) this._sendOff(o.note, o.t - (this._lead.get(o.note) ?? 0));
   }
 
   handleMidi(bytes, t, syllable) {
     const status = bytes[0] & 0xF0, d1 = bytes[1] ?? 0, d2 = bytes[2] ?? 0;
     if (status === 0x90 && d2 > 0) {
-      this.rack._send(['sn', t, 0x90 | this.channel, d1, d2, this.idsOf(syllable)]);
+      // a note-off at this very moment: legato (when on); it moves with this note-on
+      const at = this._pendingOffs.findIndex(o => Math.abs(o.t - t) < 0.0005);
+      const off = at >= 0 ? this._pendingOffs.splice(at, 1)[0] : null;
+      const syl = this.sylOf(syllable);
+      const prev = off && this.params.legato >= 0.5 ? this._syl.get(off.note) : null;
+      const lead = this.leadFor(syl, prev);
+      const now = this.ctx.currentTime;
+      const ts = Math.max(now, t - lead);
+      if (off) this._sendOff(off.note, ts);
+      this.rack._send(['sn', ts, 0x90 | this.channel, d1, d2, syl.ids]);
+      this._lead.set(d1, t - ts);
+      this._syl.set(d1, syl);
       this._display(t, s => { s.lastNote = d1; s.lastVelocity = d2; s.lastSyllable = syllable || ''; });
+    } else if (status === 0x80 || status === 0x90) {
+      // wait for the rest of this batch: a note-on at the same time takes it along
+      if (!this._pendingOffs.length) queueMicrotask(() => this._flushOffs());
+      this._pendingOffs.push({ note: d1, t });
     } else if (status === 0xB0 && d1 < 120 && voiceParamForCC(d1)) {
       const m = voiceParamForCC(d1);
       this.setParam(m.key, specFromCC(m.spec, d2), t);

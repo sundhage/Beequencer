@@ -198,3 +198,49 @@ export function syllableIds(text) {
 export function cleanSyllable(text) {
   return String(text ?? '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 24);
 }
+
+// ---------------------------------------------------------------------------
+// Timing: how long the voice sings before and after a syllable's vowel, in
+// seconds (the segment lengths in VoiceSynth::buildTimeline). The voice sends a
+// note early by its onset, so the vowel, where the beat is heard, lands on time.
+
+const KIND = {};
+for (const p of ['AA', 'AE', 'AH', 'AO', 'EH', 'ER', 'IH', 'IY', 'UH', 'UW', 'AX']) KIND[p] = 'vowel';
+for (const p of ['AW', 'AY', 'EY', 'OW', 'OY']) KIND[p] = 'diph';
+for (const p of ['B', 'D', 'G', 'K', 'P', 'T']) KIND[p] = 'stop';
+for (const p of ['CH', 'JH']) KIND[p] = 'affric';
+for (const p of ['L', 'R', 'W', 'Y']) KIND[p] = 'glide';
+for (const p of ['M', 'N', 'NG']) KIND[p] = 'nasal';
+for (const p of ['DH', 'F', 'S', 'SH', 'TH', 'V', 'Z', 'ZH']) KIND[p] = 'fric';
+KIND.HH = 'asp';
+const DUR = { CH: 0.09, JH: 0.08, DH: 0.06, F: 0.1, HH: 0.07, L: 0.07, M: 0.08, N: 0.08, NG: 0.08, R: 0.07,
+  S: 0.1, SH: 0.1, TH: 0.09, V: 0.06, W: 0.06, Y: 0.06, Z: 0.08, ZH: 0.08 };
+const UNVOICED = new Set(['CH', 'F', 'HH', 'K', 'P', 'S', 'SH', 'T', 'TH']);
+
+function consonantTime(p, onset, prev) {
+  switch (KIND[p]) {
+    case 'stop': return (onset ? 0.025 : 0.045) + 0.012 + (onset && UNVOICED.has(p) && prev !== 'S' ? 0.035 : 0);
+    case 'affric': return (onset ? 0.025 : 0.045) + 0.012 + DUR[p] - 0.03;
+    case 'vowel': return 0.13;
+    case 'diph': return 0.23;
+    default: return DUR[p] || 0;
+  }
+}
+
+// { onset, coda } in seconds for phoneme names (as syllableToPhonemes gives them)
+export function syllableTiming(ph) {
+  if (!ph.length) return { onset: 0, coda: 0 };
+  let nuc = ph.findIndex(p => VOWELS.has(p));
+  if (nuc < 0) { nuc = ph.length - 1; for (let i = ph.length - 1; i >= 0; i--) if (VOICED.has(ph[i])) { nuc = i; break; } }
+  let onset = 0, coda = KIND[ph[nuc]] === 'diph' ? 0.14 : 0;
+  // the ear hears a syllable start where it gets voiced: glides and nasals
+  // just before the vowel (the r of "str", the l of "pl") count half
+  let sonorant = true;
+  for (let i = nuc - 1; i >= 0; i--) {
+    const k = KIND[ph[i]];
+    sonorant = sonorant && (k === 'glide' || k === 'nasal');
+    onset += consonantTime(ph[i], true, ph[i - 1]) * (sonorant ? 0.5 : 1);
+  }
+  for (let i = nuc + 1; i < ph.length; i++) coda += consonantTime(ph[i], false, ph[i - 1]);
+  return { onset, coda };
+}
