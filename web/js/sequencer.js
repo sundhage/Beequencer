@@ -700,17 +700,46 @@ function renderEmpties() {
 }
 
 // Zoom to the content (or the whole area when empty).
-function fitView({ save = true } = {}) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+// Cells linked to the given ones by exits, in either direction: the start
+// cell, loop and branches a selected cell belongs to (several selected
+// networks: all of them).
+function connectedCells(keys) {
+  const linked = new Map(); // key -> keys it shares an exit with
+  const link = (a, b) => { (linked.get(a) || linked.set(a, []).get(a)).push(b); };
   for (const c of state.cells.values()) {
+    const k = key(c.q, c.r);
+    c.exits.forEach((on, d) => {
+      if (!on) return;
+      const nk = key(...H.neighbor(c.q, c.r, d));
+      if (state.cells.has(nk)) { link(k, nk); link(nk, k); }
+    });
+  }
+  const seen = new Set();
+  const todo = [...keys].filter(k => state.cells.has(k));
+  while (todo.length) {
+    const k = todo.pop();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    for (const n of linked.get(k) || []) if (!seen.has(n)) todo.push(n);
+  }
+  return [...seen].map(k => state.cells.get(k));
+}
+
+// Fit: everything, or (F / Fit with cells selected) the selected cells'
+// networks, zoomed in at most to 200 %.
+function fitView({ save = true, toSelection = false } = {}) {
+  const focus = toSelection && state.selection.size ? connectedCells(state.selection) : null;
+  const cells = focus?.length ? focus : [...state.cells.values()];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of cells) {
     const p = H.hexToPixel(c.q, c.r, HEX);
     x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
   }
-  if (!state.cells.size) ({ x0, y0, x1, y1 } = area.box);
+  if (!cells.length) ({ x0, y0, x1, y1 } = area.box);
   else { const m = HEX * (PLAY_MODE ? 1.3 : 2.5); x0 -= m; x1 += m; y0 -= m; y1 += m; }
   const { w, h } = svgSize();
   const inset = viewInset(w);
-  const zoom = Math.min(1.6, (w - inset) / (x1 - x0), h / (y1 - y0));
+  const zoom = Math.min(focus?.length ? 2.0 : 1.6, (w - inset) / (x1 - x0), h / (y1 - y0));
   // centre the content in what is left of the width
   state.view = { cx: (x0 + x1) / 2 - inset / 2 / zoom, cy: (y0 + y1) / 2, zoom };
   if (save) { updateViewBox(); saveViewSoon(); }
@@ -1704,7 +1733,7 @@ function bindPanel() {
   let panelMin = false;
   try { panelMin = localStorage.getItem(PANEL_MIN_KEY) === '1'; } catch { /* ignore */ }
   setPanelMin(panelMin);
-  $('fitView').addEventListener('click', () => fitView());
+  $('fitView').addEventListener('click', () => fitView({ toSelection: true }));
 
   document.addEventListener('keydown', onKey);
 }
@@ -2045,7 +2074,7 @@ function onKey(e) {
       transport.playing ? stop() : play();
       return;
     case 'f': case 'F':
-      fitView();
+      fitView({ toSelection: true });
       return;
     case 'Escape':
       if (pasteState) { cancelPaste(); return; }

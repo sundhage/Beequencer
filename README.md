@@ -398,7 +398,9 @@ brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
   the area works too, and the area follows.
 - **Pan** with right- or middle-drag (or two-finger sideways scroll), **zoom**
   with the mouse wheel (or pinch). Panning stops at the area's edges; zooming
-  out stops when the whole area fits. **Fit** (or `F`) zooms to the pattern.
+  out stops when the whole area fits. **Fit** (or `F`) zooms to the pattern; with cells selected, to
+  those cells and everything linked to them by exits (their start cells, loops and
+  branches; several networks together if they are selected), at most 200 %.
 - The view (pan and zoom) is saved with the pattern.
 - A playhead outside the view is shown as an arrow at the edge, in its synth's
   colour.
