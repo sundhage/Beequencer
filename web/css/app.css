@@ -131,8 +131,7 @@ button.x { padding: 2px 7px; }
 .hex.cell.start { stroke-width: 3; }
 .hex.cell { cursor: grab; }
 .hex.sel { fill: #45392a; }
-.hex.cell.sel { stroke: #f3dfb8; stroke-width: 2; }
-.hex.primary, .hex.cell.primary { fill: #4f4130; stroke: #fff; stroke-width: 3; }
+.hex.primary { fill: #4f4130; stroke: #fff; stroke-width: 3; }
 #grid.pasting, #grid.pasting .hex { cursor: copy; }
 .ghost { fill: rgba(255, 204, 51, 0.22); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
 .ghost.invalid { fill: rgba(252, 129, 129, 0.22); stroke: var(--danger); }
@@ -348,7 +347,7 @@ kbd { border-radius: 6px; }
 .hex.cell.start { stroke-width: 3.2; }
 .hex.lit { fill: #7a5c17; }
 .hex.cell.lit { fill: #8a661a; }
-.hex.primary, .hex.cell.primary { stroke: #fff6e0; }
+.hex.primary { stroke: #fff6e0; }
 .labels .note { font-weight: 700; }
 .playhead { stroke-width: 3.5; stroke-dasharray: 5 3; }
 .exit { stroke-width: 2.6; }
@@ -521,15 +520,15 @@ button.learning { background: var(--honey); color: #2a2116; border-color: var(--
 .drumtoggle.on { background: #ff8a5c; border-color: #ff8a5c; color: #2a2116; }
 .param.drumparam select { grid-column: 1 / 4; min-width: 0; }
 /* coloured cells: a soft outer border around the coloured ring */
-.hex.cell.drumcell:not(.sel):not(.primary):not(.conflict), .hex.cell:not(.orphan):not(.sel):not(.primary):not(.conflict) { stroke: rgba(255, 246, 224, 0.28); }
-.hex.cell.start:not(.sel):not(.primary):not(.conflict) { stroke: rgba(255, 246, 224, 0.55); }
+.hex.cell.drumcell:not(.conflict), .hex.cell:not(.orphan):not(.conflict) { stroke: rgba(255, 246, 224, 0.28); }
+.hex.cell.start:not(.conflict) { stroke: rgba(255, 246, 224, 0.55); }
 .playhead-under { fill: none; stroke: #1a1612; stroke-width: 7; pointer-events: none; opacity: 0.85; }
 .labels .mode.key { font-size: 7.5px; letter-spacing: -0.25px; font-weight: 700; }
 /* fork cells stand out by their outer border (random and cycle look alike) */
-.hex.cell.fork:not(.sel):not(.primary):not(.conflict) { stroke: #fff6e0; stroke-width: 2.5; stroke-dasharray: 6 4; }
+.hex.cell.fork:not(.conflict) { stroke: #fff6e0; stroke-width: 2.5; stroke-dasharray: 6 4; }
 /* start cells: a glow in their colour, a tinted middle and a bigger label */
 .startring { fill: none; stroke: #fff6e0; stroke-width: 3; pointer-events: none; filter: drop-shadow(0 0 3px rgba(255, 250, 235, 0.9)) drop-shadow(0 0 8px var(--glow)); }
-.hex.cell.start:not(.sel):not(.primary):not(.conflict) { stroke: #fff6e0; stroke-width: 3; stroke-opacity: 0.9; }
+.hex.cell.start:not(.conflict) { stroke: #fff6e0; stroke-width: 3; stroke-opacity: 0.9; }
 .startcore { fill-opacity: 0.3; pointer-events: none; }
 .labels .mode.key { font-size: 9.5px; letter-spacing: 0; font-weight: 800; }
 /* one tab group: Synth 1-3, Drums (each in its cells' colour), FX */
@@ -607,3 +606,14 @@ body.playmode #learn { display: none !important; }
 .show.started .showbottom { opacity: 1; pointer-events: auto; }
 .show.idle .showtop, .show.idle .showbottom { opacity: 0; }
 .show.idle { cursor: none; }
+
+/* ---- selection: one outline around the selected cells (see drawSelection) ---- */
+.selection { pointer-events: none; }
+.seltint { fill: #a58bff; fill-opacity: 0.16; stroke: none; }
+.seloutline { fill: none; stroke: #b49cff; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 8 5;
+  filter: drop-shadow(0 0 2px #1a1030) drop-shadow(0 0 5px rgba(150, 120, 255, 0.9)); animation: selants 0.9s linear infinite; }
+.selprimary { fill: none; stroke: #d9ccff; stroke-width: 2.5; animation: selpulse 1.2s ease-in-out infinite; }
+@keyframes selants { to { stroke-dashoffset: -13; } }
+@keyframes selpulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .seloutline, .selprimary { animation: none; } }
+

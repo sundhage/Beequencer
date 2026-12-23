@@ -418,7 +418,11 @@ brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
   JSON, so you can paste them into another tab.
 - Exits are stored as directions, so a moved or copied group keeps its internal
   connections. Exits from other cells into the old position stay, dimmed.
-- With several cells selected, the panel edits the outlined (primary) cell;
+- The selection is shown as one violet outline (moving dashes) around the
+  selected cells, a light violet tint inside, and a pulsing ring on the primary
+  cell; violet is used for nothing else, so it shows on start cells, forks and
+  every channel colour.
+- With several cells selected, the panel edits the primary (pulsing) cell;
   pitch and length keys, `.`/`,`, `R` and `Del` act on all selected cells.
 - Previews while editing play only for start cells and static notes. A relative
   cell's pitch depends on the path leading to it.

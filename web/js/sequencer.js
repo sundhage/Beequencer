@@ -573,6 +573,7 @@ for (const [id, cls] of [['arrow-link', 'link'], ['arrow-link-remove', 'link rem
 const gEmpty = el('g', { class: 'empties' }, svg); // empty positions in view
 const gHex = el('g', {}, svg);                     // cells
 const gStart = el('g', { class: 'startglow' }, svg); // glowing outlines of start cells, above all cells
+const gSel = el('g', { class: 'selection' }, svg);    // one outline around the selected cells, tint, primary ring
 const gGhost = el('g', { class: 'ghosts' }, svg);   // Learn mode: hexes to draw on
 const gFlash = el('g', { class: 'flashes' }, svg);  // cells lighting up as playheads pass
 const gArrows = el('g', { class: 'arrows' }, svg);
@@ -732,6 +733,7 @@ function zoomAt(clientX, clientY, factor) {
 function renderGrid() {
   gHex.replaceChildren(); gArrows.replaceChildren(); gLabels.replaceChildren(); gStart.replaceChildren();
   area = computeArea();
+  queueMicrotask(drawSelection);
   computeReach();
 
   // cells only; empty positions are drawn by renderEmpties()
@@ -1091,6 +1093,40 @@ function refreshSelectionClasses() {
     const k = key(+poly.dataset.q, +poly.dataset.r);
     poly.classList.toggle('sel', state.selection.has(k));
     poly.classList.toggle('primary', state.selected === k);
+  }
+  drawSelection();
+}
+
+// The selection: a light tint on each selected cell, ONE outline around the
+// whole group (only the hex sides where a selected cell meets an unselected
+// one, so a block of cells gets a single border, not one ring each), and a
+// pulsing ring on the primary cell (the one the panel and arrow keys use).
+function drawSelection() {
+  gSel.replaceChildren();
+  if (!state.selection.size) return;
+  const corner = (x, y, i, size) => {
+    const a = (Math.PI / 180) * (60 * i - 30);
+    return `${(x + size * Math.cos(a)).toFixed(2)},${(y + size * Math.sin(a)).toFixed(2)}`;
+  };
+  let d = '';
+  for (const k of state.selection) {
+    const c = state.cells.get(k);
+    if (!c) continue;
+    const { x, y } = H.hexToPixel(c.q, c.r, HEX);
+    el('polygon', { points: H.cornerPoints(x, y, HEX - 1.5), class: 'seltint' }, gSel);
+    for (let dir = 0; dir < 6; dir++) {
+      const [nq, nr] = H.neighbor(c.q, c.r, dir);
+      if (state.selection.has(key(nq, nr))) continue;
+      // the side facing direction dir (pixel angle -60*dir) lies between two corners
+      const i1 = ((-dir % 6) + 6) % 6;
+      d += `M${corner(x, y, i1, HEX + 2.2)}L${corner(x, y, (i1 + 1) % 6, HEX + 2.2)}`;
+    }
+  }
+  if (d) el('path', { d, class: 'seloutline' }, gSel);
+  const p = state.selected && state.cells.get(state.selected);
+  if (p) {
+    const { x, y } = H.hexToPixel(p.q, p.r, HEX);
+    el('polygon', { points: H.cornerPoints(x, y, HEX - 4.5), class: 'selprimary' }, gSel);
   }
 }
 
