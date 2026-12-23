@@ -207,8 +207,18 @@ consonants.
   filtered noise for s, sh and f, bursts for p, t and k, a nasal resonance for m,
   n and ng. Controls:
   - **Robot ↔ human**: from a buzzy, exact, snapping voice (Kraftwerk, Speak &
-    Spell) to a soft glottal source with jitter, breath, a scoop into each note,
-    late vibrato and smooth glides between sounds.
+    Spell) to a sung one. Towards human:
+    - the source is a glottal pulse whose closing softens on quiet notes and
+      sharpens on loud ones (brighter when louder), with cycle-to-cycle jitter
+      and shimmer, and breath noise that pulses with the vocal folds;
+    - the pitch springs onto each note with a little overshoot (a scoop from
+      below, or from the previous note in legato), drifts slowly, falls a hair
+      as a note is let go, and the vibrato comes in late and wanders in rate and
+      depth, separately for each choir voice (which also enter a moment apart);
+    - formants move in S-curves, F1 rises with high notes (as sopranos tune
+      it), a singer's formant rings near 3 kHz, and above it there's a breath
+      of air (noise that pulses with the folds, as in a real voice's top end);
+    - held notes swell a little and breathe in loudness.
   - **Male ↔ female**: formant scale, open quotient and breathiness.
   - breath, brightness, a **choir** of up to 4 detuned voices, vibrato,
     attack, release, glide, level, pan and the sends.

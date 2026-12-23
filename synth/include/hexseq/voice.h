@@ -87,15 +87,22 @@ struct SungVoice {
     Segment seg[kMaxSegments];
     int nSeg = 0, cur = 0, codaFrom = 0;     // codaFrom: first segment after the vowel
     // current (gliding) parameters
-    Target p{};
+    Target p{}, q{};          // q: halfway between p and the target (S-shaped formant moves)
     float amp = 0, ampTarget = 1;
-    // pitch
-    float freq = 220, glideFrom = 1, glideTime = 0;
+    // pitch: the note, plus a spring-damped offset in cents (glides, scoops and
+    // overshoot between notes), slow drift, and per choir voice: phase, vibrato,
+    // cycle-to-cycle jitter and shimmer, and a staggered entry
+    float freq = 220;
+    float pc = 0, pv = 0, springW = 200, springZ = 1;  // offset (cents), its velocity, the spring
+    float drift1 = 0, drift2 = 0, ampWander1 = 0, ampWander2 = 0;
     float ph[kChoirMax] = {}, jitter[kChoirMax] = {};
+    float vibPh[kChoirMax] = {}, vibRate[kChoirMax] = {}, vibDepthW[kChoirMax] = {};
+    float cycJ[kChoirMax] = {}, cycA[kChoirMax] = {}, enter[kChoirMax] = {};
+    float rp[kChoirMax] = {};                         // the source's return phase (a low-pass on the pulse)
     Noise noise;
     // filters
     Resonator r[5], nasalR;
-    BandPass fric;
+    BandPass fric, air;       // air: the voice's breathy highs above the formants (4-8 kHz)
     float prevFlow[kChoirMax] = {};
     float lp = 0; // spectral tilt
     float hissLp = 0;               // the noise's tone
@@ -122,6 +129,7 @@ private:
     void buildTimeline(SungVoice& v);
     void release(SungVoice& v, bool fast);
     void legatoOn(SungVoice& v, int note, int vel);
+    void setSpring(SungVoice& v, float time, float human);
     float sr = 48000;
     SungVoice voices[kVoiceVoices];
     uint8_t staged[kMaxSyllable];

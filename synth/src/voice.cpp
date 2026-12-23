@@ -1,6 +1,19 @@
 // The singing voice. See hexseq/voice.h for the overview.
 #include "hexseq/voice.h"
 
+// Tuning of the human voice's timbre, measured against singing spectra (the
+// level of 2-4, 4-6 and 6-10 kHz relative to the whole, in held vowels)
+constexpr float AIR_G = 0.05f;       // the breathy highs above the formants (pulsed noise, not harmonics)
+constexpr float AIR_F = 4800.f;      // ...centred here
+// the singer's formant: F4 and F5 cluster just above F3 (human), narrower, so the
+// voice rings near 3 kHz the way each vowel shapes it (not as a separate layer)
+constexpr float RING_BW = 150.f;     // how much narrower F4 gets
+constexpr float RING_BW5 = 0.f;      // ...and F5 (left as is: a tight F5 whistles on high female vowels)
+constexpr float RING_GAP = 200.f;    // F4 at least this far above F3
+constexpr float RING_GAP5 = 600.f;   // F5 this far above F4
+constexpr float TA_SOFT = 0.00014f;  // the pulse's return phase (s): soft notes darker...
+constexpr float TA_LOUD = 0.00004f;  // ...loud notes brighter
+
 namespace hexdsp {
 
 namespace {
@@ -266,15 +279,32 @@ void VoiceSynth::noteOn(int note, int vel)
     v.note = note;
     v.age = ++ageCounter;
     v.freq = 440.f * exp2_(((float) note - 69.f) / 12.f);
+    const float human = clamp_(p[V_HUMAN], 0.f, 1.f);
+    // the pitch starts off the note and springs onto it: from the previous note
+    // with Glide, else (human) a small scoop from below, with a little overshoot
     const bool glide = p[V_GLIDE] > 0.f && lastFreq > 0.f;
-    v.glideFrom = glide ? lastFreq / v.freq : 1.f;
-    v.glideTime = glide ? p[V_GLIDE] : 0.f;
+    v.pc = glide ? 1200.f * log2_(lastFreq / v.freq) : -45.f * human;
+    v.pv = 0;
+    setSpring(v, glide ? p[V_GLIDE] : 0.07f, human);
     lastFreq = v.freq;
     v.ampTarget = pow_((float) vel / 127.f, 1.2f);
     buildTimeline(v);
     v.p = v.seg[0].t;
     v.p.av = 0; v.p.af = 0; v.p.ah = 0;
-    for (int c = 0; c < kChoirMax; ++c) v.ph[c] = (float) c * 0.31f;
+    v.q = v.p;
+    for (int c = 0; c < kChoirMax; ++c) {
+        v.ph[c] = (float) c * 0.31f;
+        // a choir doesn't move as one: each voice has its own vibrato phase and enters a moment apart
+        v.vibPh[c] = human * (0.5f + 0.5f * v.noise.next());
+        v.enter[c] = c == 0 ? 0.f : human * (0.008f * (float) c + 0.006f * (1.f + v.noise.next()));
+    }
+}
+
+// The pitch offset settles in about `time` seconds; a human overshoots a little.
+void VoiceSynth::setSpring(SungVoice& v, float time, float human)
+{
+    v.springZ = 1.f - 0.45f * human;
+    v.springW = 4.f / (v.springZ * max_(0.004f, time));
 }
 
 void VoiceSynth::legatoOn(SungVoice& v, int note, int vel)
@@ -294,12 +324,14 @@ void VoiceSynth::legatoOn(SungVoice& v, int note, int vel)
     v.codaFrom += keep;
     v.cur = 0;
     v.segT = keep > 0 ? restT : 0.f;
-    const float oldFreq = v.freq * (v.glideTime > 0.f && v.noteT < v.glideTime ? pow_(v.glideFrom, 1.f - v.noteT / v.glideTime) : 1.f);
+    const float oldFreq = v.freq;
     v.note = note;
     v.age = ++ageCounter;
     v.freq = 440.f * exp2_(((float) note - 69.f) / 12.f);
-    v.glideFrom = oldFreq / v.freq;
-    v.glideTime = max_(p[V_GLIDE], 0.02f + 0.06f * clamp_(p[V_HUMAN], 0.f, 1.f));
+    // the pitch carries on from where it is (offset and its motion), springing onto the new note
+    const float human = clamp_(p[V_HUMAN], 0.f, 1.f);
+    v.pc += 1200.f * log2_(oldFreq / v.freq);
+    setSpring(v, max_(p[V_GLIDE], 0.03f + 0.08f * human), human);
     lastFreq = v.freq;
     v.ampTarget = pow_((float) vel / 127.f, 1.2f);
     v.released = false;
@@ -364,11 +396,12 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
     const float hissC = 1.f - exp_(-kTwoPi * (1800.f + 12000.f * hiss * hiss) / sr);
     const float hissGain = 1.6f - 0.6f * hiss;
 
+    // slow wanders (drift, vibrato rate and depth, loudness): low-passed noise at ~1.5 Hz
+    const float wanderA = 1.f - exp_(-kTwoPi * 1.5f * (float) kCtrl * dt);
+
     for (int start = 0; start < n; start += kCtrl) {
         const int len = (int) min_((float) kCtrl, (float) (n - start));
         const float blockDt = (float) len * dt;
-        vibPhase = wrap1(vibPhase + p[V_VIBRATE] * blockDt);
-        const float vibShape = sin_(kTwoPi * vibPhase);
         float mixBuf[kCtrl];
         for (int i = 0; i < len; ++i) mixBuf[i] = 0.f;
 
@@ -391,10 +424,15 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
             // out over at least 12 ms (no switched-on hiss, even for the robot)
             if (!done) {
                 const Segment& s = v.seg[v.cur];
-                const float k = 1.f - exp_(-blockDt / max_(0.001f, s.glide * glideScale));
-                const float kn = 1.f - exp_(-blockDt / max_(0.012f, s.glide * glideScale));
-                float* cur = &v.p.f1; const float* tgt = &s.t.f1;
-                for (int i = 0; i < 12; ++i) cur[i] += (tgt[i] - cur[i]) * (i == 7 || i == 10 ? kn : k);
+                const float g = max_(0.001f, s.glide * glideScale);
+                const float k = 1.f - exp_(-blockDt / g);
+                const float k2 = 1.f - exp_(-blockDt / (g * 0.5f));   // two half-steps: an S-shaped move
+                const float kn = 1.f - exp_(-blockDt / max_(0.012f, g));
+                float* cur = &v.p.f1; float* mid = &v.q.f1; const float* tgt = &s.t.f1;
+                for (int i = 0; i < 12; ++i) {
+                    if (i < 6) { mid[i] += (tgt[i] - mid[i]) * k2; cur[i] += (mid[i] - cur[i]) * k2; } // formants, bandwidths
+                    else cur[i] += (tgt[i] - cur[i]) * (i == 7 || i == 10 ? kn : k);
+                }
                 if (s.burst > 0.f && v.burstSeg != v.cur) {     // a stop's release: fire its transient
                     v.burstSeg = v.cur;
                     v.burstEnv = s.burst;
@@ -403,28 +441,61 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
             }
             // ---- amplitude: attack, hold, fade after the coda
             if (done) { v.relT += blockDt; v.amp *= exp_(-blockDt / relTau); if (v.amp < 1e-4f || v.relT > 3.f) { v.active = false; continue; } }
-            // ---- filters at control rate
+            // ---- pitch: the spring-damped offset (glides, scoops, overshoot), slow
+            // drift, a small fall as a note is let go, bend; vibrato per choir voice
+            {
+                const float w = v.springW, z = v.springZ;
+                v.pv += (-w * w * v.pc - 2.f * z * w * v.pv) * blockDt;
+                v.pc += v.pv * blockDt;
+                v.drift1 += (v.noise.next() * 250.f * human - v.drift1) * wanderA;
+                v.drift2 += (v.drift1 - v.drift2) * wanderA;
+                v.ampWander1 += (v.noise.next() * 3.f * human - v.ampWander1) * wanderA;
+                v.ampWander2 += (v.ampWander1 - v.ampWander2) * wanderA;
+            }
+            const float fall = v.released ? -35.f * human * min_(1.f, (v.t - v.relAt) / 0.2f) : 0.f;
+            const float cents = v.pc + v.drift2 + fall;
+            const float f0n = v.freq * bendMul;                           // the note, for the formant tuning
+            const float vibOnset = human > 0.f ? clamp_((v.t - 0.15f * human) / (0.35f * human + 0.001f), 0.f, 1.f) : 1.f;
+            const float inTransition = 1.f - min_(1.f, fabs_(v.pc) / 150.f); // no vibrato while moving between notes
+            const float vibDepth = (p[V_VIBDEPTH] * (0.35f + 0.65f * human) * vibOnset * inTransition) + (float) modValue / 127.f * 60.f;
+            float inc[kChoirMax], cg[kChoirMax];
+            for (int c = 0; c < choir; ++c) {
+                v.vibRate[c] = clamp_(v.vibRate[c] + v.noise.next() * 0.05f, -1.f, 1.f);
+                v.vibDepthW[c] = clamp_(v.vibDepthW[c] + v.noise.next() * 0.04f, -1.f, 1.f);
+                v.vibPh[c] = wrap1(v.vibPh[c] + p[V_VIBRATE] * (1.f + 0.08f * human * v.vibRate[c]) * blockDt);
+                const float vib = sin_(kTwoPi * v.vibPh[c]) * vibDepth * (1.f + 0.3f * human * v.vibDepthW[c]);
+                inc[c] = f0n * exp2_((cents + detCents[c] + vib) / 1200.f) * dt;
+                cg[c] = v.legato || v.enter[c] <= 0.f ? 1.f : clamp_((v.noteT - v.enter[c]) / 0.025f, 0.f, 1.f);
+            }
+            // ---- filters at control rate. F1 rises to stay above a high note (as sopranos
+            // tune it), F4-F5 cluster into the singer's ring near 3 kHz, the glottis'
+            // leak widens F1 with breath; "air" adds the voice's highs above the formants
             const float bw = bwScale;
-            v.r[0].set(v.p.f1 * fscale, v.p.b1 * bw, sr);
-            v.r[1].set(v.p.f2 * fscale, v.p.b2 * bw, sr);
-            v.r[2].set(v.p.f3 * fscale, v.p.b3 * bw, sr);
-            v.r[3].set(3300.f * fscale, 250.f * bw, sr);
-            v.r[4].set(3850.f * fscale, 300.f * bw, sr);
+            const float f1 = max_(v.p.f1 * fscale, 1.12f * f0n);
+            const float f2 = max_(v.p.f2 * fscale, f1 + 250.f);
+            const float f3 = max_(v.p.f3 * fscale, f2 + 250.f);
+            const float f4 = max_(f3 + RING_GAP, (2900.f + 150.f * human) * fscale);
+            v.r[0].set(f1, v.p.b1 * bw * (1.f + 0.6f * breath), sr);
+            v.r[1].set(f2, v.p.b2 * bw, sr);
+            v.r[2].set(f3, v.p.b3 * bw, sr);
+            v.r[3].set(f4, (250.f - RING_BW * human) * bw, sr);
+            v.r[4].set(f4 + RING_GAP5, (300.f - RING_BW5 * human) * bw, sr);
             v.fric.set(v.p.fc * (1.f + 0.1f * gender), max_(200.f, v.p.fbw), sr);
             v.nasalR.set(270.f * (1.f + 0.1f * gender), 100.f, sr);
-            // ---- pitch: glide between notes, a scoop into the note (human), vibrato, bend
-            float glideMul = 1.f;
-            if (v.glideTime > 0.f && v.noteT < v.glideTime) glideMul = pow_(v.glideFrom, 1.f - v.noteT / v.glideTime);
-            const float scoop = v.legato ? 0.f : human * -40.f * exp_(-v.noteT / 0.05f);
-            const float vibOnset = human > 0.f ? clamp_((v.t - 0.15f * human) / (0.35f * human + 0.001f), 0.f, 1.f) : 1.f;
-            const float vibDepth = p[V_VIBDEPTH] * (0.35f + 0.65f * human) * vibOnset + (float) modValue / 127.f * 60.f;
-            const float f0 = v.freq * glideMul * bendMul * exp2_((scoop + vibShape * vibDepth) / 1200.f);
-            float inc[kChoirMax];
-            for (int c = 0; c < choir; ++c) {
-                // jitter: a slow random walk of the pitch, a hair per unit (human)
-                v.jitter[c] += (v.noise.next() * 0.004f - v.jitter[c] * 0.08f) * human;
-                inc[c] = f0 * exp2_((detCents[c] + v.jitter[c] * 600.f * human) / 1200.f) * dt;
-            }
+            v.air.set(AIR_F * fscale, 3000.f, sr);
+            const float airG = AIR_G * human;
+
+            // ---- effort: louder notes are brighter (a shorter return phase of the pulse)
+            const float effort = clamp_(v.ampTarget, 0.f, 1.f);
+            const float ta = TA_SOFT - (TA_SOFT - TA_LOUD) * effort;
+            const float taC = 1.f - exp_(-dt / ta);
+            // ---- dynamics: a held note swells a little and breathes in loudness (human)
+            // level: the same loudness at any pitch and character (the pulse and the
+            // formants make high notes and the human source ~3.4 dB/octave and ~12 dB
+            // louder); kept well below the master limiter, near the synths' level
+            const float levelDb = -4.3f - 11.7f * human - 3.4f * log2_(max_(40.f, f0n) / 220.f);
+            const float dyn = dbToGain(levelDb) * (1.f + human * (0.12f * (1.f - exp_(-v.noteT / 0.35f)) + v.ampWander2));
+            const float onsetBreath = v.legato ? 0.f : human * 0.35f * exp_(-v.noteT / 0.05f);
             const float ampInc = v.ampTarget * dt / atk;
             const float av = v.p.av, af = v.p.af, ah = v.p.ah, nasal = clamp_(v.p.nasal, 0.f, 1.f);
 
@@ -439,20 +510,33 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
                     else flow = 0.f;
                     const float glot = (flow - v.prevFlow[c]) / (inc[c] * 3.f);   // the flow's slope: the glottal pulse
                     v.prevFlow[c] = flow;
+                    v.rp[c] += (glot - v.rp[c]) * taC;                    // the return phase: softer closure, darker
                     float saw = 0.f;
                     if (robot > 0.f) { float s2 = ph + 0.5f; if (s2 >= 1.f) s2 -= 1.f; saw = (2.f * s2 - 1.f - blep(s2, inc[c])) * 0.6f; }
-                    src += glot * human + saw * robot;
-                    v.ph[c] = wrap1(ph + inc[c]);
+                    src += (v.rp[c] * (1.f + v.cycA[c]) * human * 1.4f + saw * robot) * cg[c];
+                    // a new cycle: cycle-to-cycle jitter (period) and shimmer (amplitude)
+                    float nph = ph + inc[c] * (1.f + v.cycJ[c]);
+                    if (nph >= 1.f) {
+                        nph -= floor_(nph);
+                        v.cycJ[c] = human * 0.003f * v.noise.next();
+                        v.cycA[c] = human * 0.025f * v.noise.next();
+                    }
+                    v.ph[c] = nph;
                 }
                 src *= choirNorm;
                 v.lp += (src - v.lp) * tiltC;              // brightness
                 src = v.lp;
                 const float nz = v.noise.next();
                 const float be = v.burstEnv; v.burstEnv *= v.burstCoef;
-                // voicing + breath, aspiration and part of a burst, through the formant cascade
-                float x = src * av + nz * (breath * 0.25f * av + ah * 0.5f + be * 0.35f);
+                // voicing + breath, aspiration and part of a burst, through the formant cascade.
+                // A human's breath noise pulses with the opening of the vocal folds.
+                const float pulse = 1.f + human * (1.4f * v.prevFlow[0] - 0.7f);
+                float x = src * av + nz * ((breath * 0.25f * pulse + onsetBreath) * max_(av, 0.3f * (onsetBreath > 0.01f)) + ah * 0.5f + be * 0.35f);
                 float y = v.r[0].run(x);
                 y = v.r[1].run(y); y = v.r[2].run(y); y = v.r[3].run(y); y = v.r[4].run(y);
+                // the highs above the formants: breath noise that pulses with the folds
+                // (a real voice's top end is mostly air)
+                if (airG > 0.f) y += v.air.run(nz * pulse * av) * airG;
                 if (nasal > 0.f) y = y * (1.f - 0.65f * nasal) + v.nasalR.run(src * av) * nasal * 0.9f;
                 // frication: toned noise through its own band; in a voiced fricative the
                 // noise pulses with the vocal folds (Klatt), so z and v buzz rather than hiss
@@ -461,7 +545,7 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
                 if (av > 0.05f) fz *= 1.f - min_(1.f, av) * 0.6f * (1.f - v.prevFlow[0]);
                 y += v.fric.run(fz) * (af * 3.0f + be * 2.2f);
                 if (!done) v.amp = min_(v.ampTarget, v.amp + ampInc);
-                mixBuf[i] += y * v.amp;
+                mixBuf[i] += y * v.amp * dyn;
                 v.t += dt;
                 v.noteT += dt;
             }
