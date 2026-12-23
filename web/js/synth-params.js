@@ -224,8 +224,8 @@ export const VOICE_SECTIONS = [
     ['brightness', 'Brightness', 0, 1, 0.01, pct],
   ] },
   { title: 'Consonants', items: [
-    ['consonants', 'Hard (p t k s f)', 0, 2, 0.01, pct],
-    ['softCons', 'Soft (b d g v z)', 0, 2, 0.01, pct],
+    ['consonants', 'Hard (p t k s, hiss)', 0, 2, 0.01, pct],
+    ['softCons', 'Soft (b d g, hum)', 0, 2, 0.01, pct],
     ['hardTransient', 'Hard transient', 0, 2, 0.01, pct],
     ['softTransient', 'Soft transient', 0, 2, 0.01, pct],
     ['hiss', 'Hiss tone', 0, 1, 0.01, v => (v < 0.3 ? `dark ${pct(v)}` : v > 0.75 ? `bright ${pct(v)}` : pct(v))],

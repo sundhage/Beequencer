@@ -172,7 +172,7 @@ void VoiceSynth::buildTimeline(SungVoice& v)
     const float hard = clamp_(p[V_CONSONANTS], 0.f, 2.f), soft = clamp_(p[V_SOFTCONS], 0.f, 2.f);
     // the held sound; without a vowel ("shh", "mm") a consonant, at its kind's level
     const Target vow = isVowel(ph[nuc]) ? vowelTarget(V.f1, V.f2, V.f3)
-        : Target{ V.f1, V.f2, V.f3, 80, 110, 160, V.av, V.af * (V.voiced ? soft : hard), V.fc, V.fbw,
+        : Target{ V.f1, V.f2, V.f3, 80, 110, 160, V.av * (V.voiced && V.kind == K_FRIC ? min_(1.f, soft) : 1.f), V.af * hard, V.fc, V.fbw,
                   V.kind == K_ASP ? 0.8f * hard : 0.f, V.kind == K_NASAL ? 1.f : 0.f };
     const float hardTr = clamp_(p[V_HARDTRANS], 0.f, 2.f), softTr = clamp_(p[V_SOFTTRANS], 0.f, 2.f);
     const float len = clamp_(p[V_CONSLEN], 0.5f, 2.f);
@@ -190,7 +190,9 @@ void VoiceSynth::buildTimeline(SungVoice& v)
             case K_GLIDE: add(t, c.dur, 0.035f); break;
             case K_NASAL: t.nasal = 1; add(t, c.dur, 0.02f); break;
             case K_FRIC:
-                // a voiced fricative: more of its hum, so z, v, zh are heard as voiced
+                // the hiss of every fricative follows the hard consonants; in the voiced
+                // ones (z v zh dh) the hum follows the soft ones
+                t.af = c.af * hard;
                 if (c.voiced) t.av = min_(1.f, c.av * (0.6f + 0.5f * soft));
                 add(t, c.dur, 0.02f);
                 break;
@@ -206,7 +208,8 @@ void VoiceSynth::buildTimeline(SungVoice& v)
                 const float tr = (c.voiced ? softTr * 0.75f : hardTr) * c.af * lvl;
                 add(rel, 0.015f, 0.004f, tr, c.voiced ? 0.005f : 0.008f);
                 if (c.kind == K_AFFRIC) {                      // ch = t + sh, jh = d + zh
-                    Target fr = t; fr.af = 0.9f * lvl; fr.av = c.voiced ? 0.5f : 0.f;
+                    // its hiss follows the hard consonants, also in the voiced jh (its hum and burst stay soft)
+                    Target fr = t; fr.af = 0.9f * hard; fr.av = c.voiced ? 0.5f * min_(1.f, soft) : 0.f;
                     add(fr, c.dur - 0.03f, 0.012f);
                 } else if (!c.voiced && onset && prev != PH_S) { // p t k: a breath before the vowel (not after s)
                     Target asp = next; asp.av = 0; asp.ah = 0.6f * hard;

@@ -212,8 +212,9 @@ consonants.
   - **Male ↔ female**: formant scale, open quotient and breathiness.
   - breath, brightness, a **choir** of up to 4 detuned voices, vibrato,
     attack, release, glide, level, pan and the sends.
-  - **Consonants**: separate levels for the **hard** ones (p t k s sh f h ch)
-    and the **soft**, voiced ones (b d g v z zh dh jh), the strength of each
+  - **Consonants**: separate levels for the **hard** sounds (p t k s sh f h ch,
+    and the hiss of z v zh dh j) and the **soft**, voiced ones (b d g, and the
+    hum of z v zh dh j), the strength of each
     kind's **transient** (the burst when p/t/k or b/d/g opens), **hiss tone**
     (the noise from dark to bright: darker sounds less like a hi-hat) and
     **length** (×0.5–2; the timing follows). Noise fades in and out over at
