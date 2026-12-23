@@ -91,6 +91,12 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.001;
   scene.add(floor);
+  // the ground: opaque, in the colour of the night, out past the aurora, so
+  // the aurora's lower edge (and the stars) sink below the horizon
+  const ground = new Mesh(new CircleGeometry(1400, 64), new MeshBasicMaterial({ color: bgColor }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  scene.add(ground);
 
   // ---- stars ---------------------------------------------------------------------
   const starGeo = new BufferGeometry();
@@ -202,8 +208,8 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
       u.uRadius.value = R * (1 + i * 0.06 + (l - 1) * 0.035);
       u.uA0.value = -Math.PI / 2 + (i - 1.5) * 1.3 - 1.6 + (l - 1) * 0.12; // spread around the sky, overlapping
       u.uSpan.value = 3.1;
-      u.uBase.value = R * 0.2 + i * 4 + l * 2.5;
-      u.uHeight.value = R * (0.55 + l * 0.08);
+      u.uBase.value = -R * 0.16 + i * 1.5 + l * 1.2;   // the lower edge sits below the horizon
+      u.uHeight.value = R * (0.75 + l * 0.08);
     }));
   }
   function updateAuroras(dt) {
@@ -347,6 +353,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     bounds.radius = Math.max(6, Math.hypot(x1 - x0, z1 - z0) / 2 + 2);
     floor.scale.set(bounds.radius * 5, bounds.radius * 5, 1);
     floor.position.set(bounds.cx, 0.001, bounds.cz);
+    ground.position.set(bounds.cx, -0.02, bounds.cz);
     floorMat.uniforms.uCenter.value.set(bounds.cx, bounds.cz);
     floorMat.uniforms.uRadius.value = bounds.radius;
     scene.fog.density = 0.9 / (bounds.radius * 4 + 30);
