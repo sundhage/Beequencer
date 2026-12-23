@@ -154,7 +154,8 @@ function spell(word, inner) {
       case 'g': push('eiy'.includes(next) && next && !/^g(et|ive|ift|ir|ild|ig)/.test(rest) ? 'JH' : 'G'); break;
       case 'x': push(...(i === 0 ? ['Z'] : ['K', 'S'])); break;
       case 's': {
-        // final s after a voiced sound sings z (dreams, songs); "s" between vowels too (rose)
+        // final s after a voiced sound is a z in speech (later sung as s, see syllableToPhonemes);
+        // "s" between vowels is a z (rose)
         const last = out[out.length - 1];
         if (endsAfter(i, 1) && last && VOICED.has(last) && !VOWELS.has(last)) push('Z');
         else if (prevV && isV(next) && magicE(i - 1)) push('Z');
@@ -174,6 +175,9 @@ function spell(word, inner) {
   return out;
 }
 
+// short words that keep their z
+const KEEP_Z = new Set(['is', 'his', 'as', 'has', 'was', 'does', 'goes', 'says', 'these', 'those', 'whose', 'lose', 'rose', 'nose', 'close', 'choose']);
+
 // "hel" -> ['HH','EH','L'] (phoneme names); [] for an empty syllable
 export function syllableToPhonemes(text) {
   const raw = String(text ?? '').trim();
@@ -186,7 +190,11 @@ export function syllableToPhonemes(text) {
   let ph;
   if (!inner && DICT[word]) ph = DICT[word].split(' ');
   else ph = spell(word, inner);
-  return ph.filter(Boolean).slice(0, MAX_SYLLABLE);
+  ph = ph.filter(Boolean);
+  // a word-final s is sung unvoiced (stars, dreams, bees), so it follows the hard
+  // consonants; write z for a buzz (buzz, zz)
+  if (ph[ph.length - 1] === 'Z' && word.endsWith('s') && !KEEP_Z.has(word)) ph[ph.length - 1] = 'S';
+  return ph.slice(0, MAX_SYLLABLE);
 }
 
 // The same as engine ids (Uint8Array) for the worklet

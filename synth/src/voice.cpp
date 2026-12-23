@@ -169,8 +169,11 @@ void VoiceSynth::buildTimeline(SungVoice& v)
     // no vowel ("mm", "shh"): the last voiced (or any) sound is held
     if (nuc < 0) { nuc = n - 1; for (int i = n - 1; i >= 0; --i) if (kPh[ph[i]].voiced) { nuc = i; break; } }
     const Ph& V = kPh[ph[nuc]];
-    const Target vow = isVowel(ph[nuc]) ? vowelTarget(V.f1, V.f2, V.f3) : Target{ V.f1, V.f2, V.f3, 80, 110, 160, V.av, V.af, V.fc, V.fbw, 0, V.kind == K_NASAL ? 1.f : 0.f };
     const float hard = clamp_(p[V_CONSONANTS], 0.f, 2.f), soft = clamp_(p[V_SOFTCONS], 0.f, 2.f);
+    // the held sound; without a vowel ("shh", "mm") a consonant, at its kind's level
+    const Target vow = isVowel(ph[nuc]) ? vowelTarget(V.f1, V.f2, V.f3)
+        : Target{ V.f1, V.f2, V.f3, 80, 110, 160, V.av, V.af * (V.voiced ? soft : hard), V.fc, V.fbw,
+                  V.kind == K_ASP ? 0.8f * hard : 0.f, V.kind == K_NASAL ? 1.f : 0.f };
     const float hardTr = clamp_(p[V_HARDTRANS], 0.f, 2.f), softTr = clamp_(p[V_SOFTTRANS], 0.f, 2.f);
     const float len = clamp_(p[V_CONSLEN], 0.5f, 2.f);
     v.nSeg = 0;
