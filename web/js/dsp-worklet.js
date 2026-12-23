@@ -54,18 +54,24 @@ class BeequencerDsp extends AudioWorkletProcessor {
     }
   }
 
-  renderInto(l, r, from, n) {
+  // outputs[0]: the stereo mix; outputs[1..4] (when the node has them): each
+  // source's own mono signal (synth 1-3, drums), for visuals
+  renderInto(outputs, from, n) {
     if (n <= 0) return;
     const ex = this.ex;
     ex.dsp_render(n);
     const mem = ex.memory.buffer;
+    const [l, r] = outputs[0];
     l.set(new Float32Array(mem, ex.dsp_out_l(), n), from);
     if (r) r.set(new Float32Array(mem, ex.dsp_out_r(), n), from);
+    for (let s = 1; s < outputs.length && s <= 4; s++) {
+      const ch = outputs[s][0];
+      if (ch && ex.dsp_source) ch.set(new Float32Array(mem, ex.dsp_source(s - 1), n), from);
+    }
   }
 
   process(inputs, outputs) {
-    const out = outputs[0];
-    const l = out[0], r = out[1];
+    const l = outputs[0][0];
     if (!this.ex || !l) return true;
     const frames = l.length;
     const t0 = currentTime;
@@ -75,12 +81,12 @@ class BeequencerDsp extends AudioWorkletProcessor {
       const at = Math.round((ev[1] - t0) * sampleRate);
       if (at >= frames) break;
       const f = Math.max(pos, at);
-      this.renderInto(l, r, pos, f - pos);
+      this.renderInto(outputs, pos, f - pos);
       pos = f;
       this.queue.shift();
       this.apply(ev);
     }
-    this.renderInto(l, r, pos, frames - pos);
+    this.renderInto(outputs, pos, frames - pos);
     // tell the UI how many voices sound, ~10 times a second
     this.reportIn -= frames;
     if (this.reportIn <= 0) {

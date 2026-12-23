@@ -23,7 +23,7 @@ const BASE_H = 0.5, START_H = 1.1;
 const MAX_ORBS = 64, MAX_PARTICLES = 6000, MAX_WAVES = 24;
 const KICKS = new Set([35, 36]), SNARES = new Set([38, 39, 40]);
 
-export function createShow({ root, getCells, cellColor, getAnalyser, isPlaying, onPlayStop, onExit, exitLabel, getTitle }) {
+export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAnalysers, sourceColors, isPlaying, onPlayStop, onExit, exitLabel, getTitle }) {
   // ---- DOM -----------------------------------------------------------------
   root.innerHTML = `
     <canvas class="showcanvas"></canvas>
@@ -55,7 +55,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, isPlaying, 
   const bgColor = new Color('#07060b');
   scene.background = bgColor;
   scene.fog = new FogExp2(bgColor, 0.02);
-  const camera = new PerspectiveCamera(50, 1, 0.1, 800);
+  const camera = new PerspectiveCamera(50, 1, 0.1, 1500);
   scene.add(new HemisphereLight('#bcd2ff', '#1a1208', 0.55));
   const sun = new DirectionalLight('#ffe8c0', 0.9);
   sun.position.set(20, 40, 10);
@@ -108,6 +108,113 @@ export function createShow({ root, getCells, cellColor, getAnalyser, isPlaying, 
   });
   const stars = new Points(starGeo, starMat);
   scene.add(stars);
+
+  // ---- aurora: one curtain per source (synth 1-3, drums) -------------------------------
+  // Each curtain is a long ribbon bent around the scene, high in the sky. Its own
+  // audio drives it: the waveform (triggered like an oscilloscope, smoothed over
+  // time) folds and ripples it, the level sets how bright and tall it is.
+  const WAVE_N = 128;
+  const auroraVert = `
+    uniform float uWave[${WAVE_N}]; uniform float uTime; uniform float uLevel; uniform float uRadius;
+    uniform float uA0; uniform float uSpan; uniform float uBase; uniform float uHeight; uniform vec2 uCenter;
+    attribute float aU; attribute float aV;
+    varying float vU; varying float vV; varying float vWave;
+    float waveAt(float u) { float x = clamp(u, 0.0, 1.0) * ${WAVE_N - 1}.0; int i = int(floor(x)); int j = min(i + 1, ${WAVE_N - 1});
+      return mix(uWave[i], uWave[j], fract(x)); }
+    void main() {
+      float w = waveAt(aU);
+      vWave = w; vU = aU; vV = aV;
+      float ang = uA0 + aU * uSpan + sin(aU * 7.0 + uTime * 0.13) * 0.05;
+      float fold = w * (6.0 + 10.0 * aV) + sin(aU * 23.0 + uTime * 0.7) * 2.0 * aV;   // the curtain folds with the sound
+      float rad = uRadius + fold;
+      float h = uBase + aV * uHeight * (0.35 + 0.9 * uLevel) * (0.85 + 0.3 * sin(aU * 9.0 - uTime * 0.4));
+      vec3 p = vec3(uCenter.x + cos(ang) * rad, h + w * 3.0 * (1.0 - aV), uCenter.y + sin(ang) * rad);
+      gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+    }`;
+  const auroraFrag = `
+    uniform vec3 uColor; uniform float uLevel; uniform float uTime; varying float vU; varying float vV; varying float vWave;
+    void main() {
+      float edge = smoothstep(0.0, 0.06, vU) * smoothstep(1.0, 0.94, vU);          // soft ends
+      float bottom = exp(-vV * 4.0);                                                 // bright lower hem
+      float rays = 0.55 + 0.45 * sin(vU * 260.0 + uTime * 1.7 + vWave * 6.0);        // vertical rays
+      rays *= 0.7 + 0.3 * sin(vU * 61.0 - uTime * 0.9);
+      float fade = (1.0 - vV) * (1.0 - vV);
+      float a = edge * (0.12 + uLevel) * (0.45 + 0.8 * abs(vWave)) * (bottom * 1.1 + fade * rays * 0.9) * 1.6;
+      vec3 col = mix(uColor, vec3(0.75, 1.0, 0.85), 0.18 * bottom) * (0.6 + 0.8 * bottom);
+      gl_FragColor = vec4(col * a, a);
+    }`;
+  const auroraGeo = new BufferGeometry();
+  {
+    const SEG = 220, pos = [], us = [], vs = [], idx = [];
+    for (let i = 0; i <= SEG; i++) for (let j = 0; j <= 1; j++) { pos.push(0, 0, 0); us.push(i / SEG); vs.push(j); }
+    for (let i = 0; i < SEG; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    auroraGeo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    auroraGeo.setAttribute('aU', new BufferAttribute(new Float32Array(us), 1));
+    auroraGeo.setAttribute('aV', new BufferAttribute(new Float32Array(vs), 1));
+    auroraGeo.setIndex(idx);
+  }
+  const auroras = (sourceColors || ['#ffd000', '#00f0d8', '#ff3fa4', '#ff5a1f']).map((col, i) => {
+    const mat = new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false,
+      uniforms: {
+        uWave: { value: new Float32Array(WAVE_N) }, uTime: { value: 0 }, uLevel: { value: 0 }, uRadius: { value: 150 },
+        uA0: { value: 0 }, uSpan: { value: 2.4 }, uBase: { value: 30 }, uHeight: { value: 40 }, uCenter: { value: new Vector2() },
+        uColor: { value: new Color(col) },
+      },
+      vertexShader: auroraVert, fragmentShader: auroraFrag,
+    });
+    const mesh = new Mesh(auroraGeo, mat);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return { mesh, mat, level: 0, wave: mat.uniforms.uWave.value, buf: new Float32Array(2048) };
+  });
+  function placeAuroras() {
+    const R = Math.max(55, bounds.radius * 2.6);
+    auroras.forEach((a, i) => {
+      const u = a.mat.uniforms;
+      u.uCenter.value.set(bounds.cx, bounds.cz);
+      u.uRadius.value = R * (1 + i * 0.07);
+      u.uA0.value = -Math.PI / 2 + (i - 1.5) * 1.35 - 1.2; // spread around the sky, overlapping a little
+      u.uSpan.value = 2.6;
+      u.uBase.value = R * 0.2 + i * 4;
+      u.uHeight.value = R * 0.55;
+    });
+  }
+  // the waveform: trigger on a rising zero crossing so it holds still, take 512
+  // samples down to WAVE_N, scale by the loudness, then ease towards it
+  function updateAuroras(dt) {
+    const ans = getSourceAnalysers?.();
+    const k = 1 - Math.exp(-dt * 10);
+    auroras.forEach((a, i) => {
+      const an = ans?.[i];
+      let rms = 0;
+      if (an) {
+        const buf = a.buf.length === an.fftSize ? a.buf : (a.buf = new Float32Array(an.fftSize));
+        an.getFloatTimeDomainData(buf);
+        let s = 0, peak = 0;
+        for (let j = 0; j < buf.length; j++) { s += buf[j] * buf[j]; peak = Math.max(peak, Math.abs(buf[j])); }
+        rms = Math.sqrt(s / buf.length);
+        let t0 = 0;
+        for (let j = 1; j < buf.length / 2; j++) if (buf[j - 1] <= 0 && buf[j] > 0) { t0 = j; break; }
+        const span = Math.min(512, buf.length - t0), per = span / WAVE_N;
+        const gain = Math.min(1, peak * 5) / Math.max(peak, 0.02);
+        for (let j = 0; j < WAVE_N; j++) {
+          let v = 0; const from = t0 + Math.floor(j * per), to = t0 + Math.floor((j + 1) * per);
+          for (let m = from; m < to; m++) v += buf[m];
+          v = (v / Math.max(1, to - from)) * gain;
+          a.wave[j] += (v - a.wave[j]) * k;
+        }
+      } else {
+        for (let j = 0; j < WAVE_N; j++) a.wave[j] *= 1 - k;
+      }
+      const target = Math.min(1, rms * 9);
+      a.level += (target - a.level) * (target > a.level ? 1 - Math.exp(-dt * 8) : 1 - Math.exp(-dt * 1.2));
+      const u = a.mat.uniforms;
+      u.uLevel.value = a.level;
+      u.uTime.value = now;
+      a.mesh.visible = a.level > 0.01;
+    });
+  }
 
   // ---- particles (rockets, sparks, trails) -----------------------------------------
   const pPos = new Float32Array(MAX_PARTICLES * 3), pCol = new Float32Array(MAX_PARTICLES * 3);
@@ -215,6 +322,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, isPlaying, 
     floorMat.uniforms.uCenter.value.set(bounds.cx, bounds.cz);
     floorMat.uniforms.uRadius.value = bounds.radius;
     scene.fog.density = 0.9 / (bounds.radius * 4 + 30);
+    placeAuroras();
     camState.init = false;
   }
 
@@ -329,22 +437,43 @@ export function createShow({ root, getCells, cellColor, getAnalyser, isPlaying, 
     const alive = [...orbs.values()].filter(o => o.dying < 0);
     const s = camState;
     if (now > s.until || (s.mode === 'follow' && (!s.focus || s.focus.dying >= 0))) {
-      if (s.mode === 'overview' && alive.length) {
+      // overview -> follow a playhead -> overview -> sky (looking up at the aurora) -> ...
+      const next = s.mode === 'overview' ? (s.skyNext ? 'sky' : 'follow') : 'overview';
+      if (s.mode === 'overview') s.skyNext = !s.skyNext;
+      if (next === 'follow' && alive.length) {
         s.mode = 'follow';
         s.focus = alive[Math.floor(Math.random() * alive.length)];
         s.until = now + 6 + Math.random() * 4;
+      } else if (next === 'sky') {
+        s.mode = 'sky';
+        s.focus = null;
+        s.until = now + 8 + Math.random() * 4;
       } else {
         s.mode = 'overview';
         s.focus = null;
         s.until = now + 7 + Math.random() * 5;
       }
     }
-    s.az += dt * (s.mode === 'follow' ? 0.18 : 0.08);
+    s.az += dt * (s.mode === 'follow' ? 0.18 : s.mode === 'sky' ? 0.05 : 0.08);
     const R = bounds.radius;
     let target, dist, elev;
-    if (s.mode === 'follow' && s.focus) {
+    if (s.mode === 'sky') {
+      // low just outside the honeycomb, looking across it and up at the aurora
+      const cx = bounds.cx, cz = bounds.cz, ox = Math.cos(s.az), oz = Math.sin(s.az);
+      const camPos = new Vector3(cx + ox * (R * 1.15 + 4), 2.2 + R * 0.08, cz + oz * (R * 1.15 + 4));
+      const look = new Vector3(cx - ox * R * 3, R * 0.9 + 6, cz - oz * R * 3);
+      if (!s.init) { s.pos.copy(camPos); s.look.copy(look); s.init = true; }
+      s.pos.lerp(camPos, 1 - Math.exp(-dt * 0.9));
+      s.look.lerp(look, 1 - Math.exp(-dt * 1.5));
+      camera.position.copy(s.pos);
+      camera.fov = 58 - kick * 2.5 - bass * 2;
+      camera.updateProjectionMatrix();
+      camera.lookAt(s.look);
+      return;
+    } else if (s.mode === 'follow' && s.focus) {
       target = s.focus.m.position.clone(); target.y = 1;
-      dist = 9 + R * 0.15; elev = 0.42;
+      dist = 9 + R * 0.15; elev = 0.3;
+      target.y = 3;
     } else {
       // overview: around the middle of the playing orbs (or the whole grid)
       target = new Vector3(bounds.cx, 0.5, bounds.cz);
@@ -352,7 +481,8 @@ export function createShow({ root, getCells, cellColor, getAnalyser, isPlaying, 
         const c = alive.reduce((a, o) => a.add(o.m.position), new Vector3()).multiplyScalar(1 / alive.length);
         target.lerp(new Vector3(c.x, 0.5, c.z), 0.5);
       }
-      dist = R * 1.55 + 8; elev = 0.62 + Math.sin(now * 0.07) * 0.12;
+      dist = R * 1.55 + 8; elev = 0.36 + Math.sin(now * 0.07) * 0.08;
+      target.y = R * 0.75; // look a little up: the sky (aurora) above the honeycomb
     }
     const want = new Vector3(target.x + Math.cos(s.az) * Math.cos(elev) * dist, target.y + Math.sin(elev) * dist, target.z + Math.sin(s.az) * Math.cos(elev) * dist);
     if (!s.init) { s.pos.copy(want); s.look.copy(target); s.init = true; }
@@ -375,6 +505,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, isPlaying, 
     const dt = Math.min(0.05, now - last);
     last = now;
     audioLevels(dt);
+    updateAuroras(dt);
     kick *= Math.exp(-dt * 7);
     floorPulse *= Math.exp(-dt * 4);
 
@@ -521,6 +652,6 @@ export function createShow({ root, getCells, cellColor, getAnalyser, isPlaying, 
     sync,
     toggleFullscreen,
     onEnter, onEnd, onNote, onDrum,
-    clearPlayheads() { for (const id of [...orbs.keys()]) onEnd(id); },
+        clearPlayheads() { for (const id of [...orbs.keys()]) onEnd(id); },
   };
 }

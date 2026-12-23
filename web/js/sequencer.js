@@ -2806,7 +2806,7 @@ function setupPlayView() {
 // Show mode (show.js, loaded when first opened): the creation in 3D. Shared
 // links open in it; ✎ Edit (or Esc) goes back to the editor.
 
-let show = null, showAnalyser = null;
+let show = null, showAnalyser = null, srcAnalysers = null, srcAnalysersPending = false;
 async function openShow() {
   if (!show) {
     setStatus('Loading show mode…');
@@ -2828,6 +2828,15 @@ async function openShow() {
         }
         return showAnalyser;
       },
+      getSourceAnalysers: () => {
+        if (!audioCtx || !rack || state.output !== 'internal') return null;
+        if (!srcAnalysers && !srcAnalysersPending) {
+          srcAnalysersPending = true;
+          rack.sourceAnalysers().then(a => { srcAnalysers = a; }).catch(() => {});
+        }
+        return srcAnalysers;
+      },
+      sourceColors: [edgeColor(1), edgeColor(2), edgeColor(3), edgeColor(DRUM_CH)],
       isPlaying: () => transport.playing || transport.starting,
       onPlayStop: () => { if (transport.playing) stop(); else play().then(() => show.sync()); show.sync(); },
       onExit: closeShow,

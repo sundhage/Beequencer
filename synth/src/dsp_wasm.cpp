@@ -43,3 +43,5 @@ DSP_EXPORT(dsp_sounding) int dsp_sounding(int synth) { return g_rack.sounding(sy
 DSP_EXPORT(dsp_render) void dsp_render(int n) { g_rack.render(n, g_outL, g_outR); }
 DSP_EXPORT(dsp_out_l) float* dsp_out_l() { return g_outL; }
 DSP_EXPORT(dsp_out_r) float* dsp_out_r() { return g_outR; }
+// a source's own signal from the last dsp_render (0-2 synths, 3 drums), for visuals
+DSP_EXPORT(dsp_source) const float* dsp_source(int i) { return g_rack.source(i); }

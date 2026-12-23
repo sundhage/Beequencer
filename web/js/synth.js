@@ -306,7 +306,8 @@ export class SynthRack {
     try { await ctx.audioWorklet.addModule(blobUrl); } finally { URL.revokeObjectURL(blobUrl); }
     const wasm = await (await fetch(`${WASM_URL}?v=${Date.now()}`)).arrayBuffer();
     const node = new AudioWorkletNode(ctx, 'beequencer-dsp', {
-      numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm },
+      // output 0: the mix; 1-4: synth 1-3 and the drums on their own (for visuals)
+      numberOfInputs: 0, numberOfOutputs: 5, outputChannelCount: [2, 1, 1, 1, 1], processorOptions: { wasm },
     });
     await new Promise((resolve, reject) => {
       node.port.onmessage = ({ data }) => {
@@ -380,6 +381,20 @@ export class SynthRack {
   }
 
   allOff() { for (const s of this.synths) s.allOff(); }
+
+  // Analysers on each source's own signal: [synth 1, synth 2, synth 3, drums]
+  async sourceAnalysers(fftSize = 1024) {
+    if (this._srcAnalysers) return this._srcAnalysers;
+    await this.ready;
+    this._srcAnalysers = [1, 2, 3, 4].map(i => {
+      const a = this.ctx.createAnalyser();
+      a.fftSize = fftSize;
+      a.smoothingTimeConstant = 0.5;
+      this.node.connect(a, i);
+      return a;
+    });
+    return this._srcAnalysers;
+  }
 
   // Resolves once the engine has received everything sent so far (offline rendering)
   async flushed() {

@@ -861,11 +861,19 @@ void Rack::render(int n, float* outL, float* outR)
 {
     if (n > kMaxBlock) n = kMaxBlock;
     for (int i = 0; i < n; ++i) busL[i] = busR[i] = revL[i] = revR[i] = delL[i] = delR[i] = kitL[i] = kitR[i] = 0.f;
-    for (Synth& s : synths) s.render(n, busL, busR, revL, revR, delL, delR);
+    for (int s = 0; s < kSynths; ++s) {
+        for (int i = 0; i < n; ++i) tmpL[i] = tmpR[i] = 0.f;
+        synths[s].render(n, tmpL, tmpR, revL, revR, delL, delR);
+        for (int i = 0; i < n; ++i) {
+            busL[i] += tmpL[i]; busR[i] += tmpR[i];
+            src[s][i] = (tmpL[i] + tmpR[i]) * 0.5f;
+        }
+    }
     drums.render(n, kitL, kitR);
     for (int i = 0; i < n; ++i) {
         const float kv = kitVolume.step(), kr = kitReverb.step(), kd = kitDelay.step();
         const float L = kitL[i] * kv, R = kitR[i] * kv;
+        src[3][i] = (L + R) * 0.5f;
         busL[i] += L; busR[i] += R;
         revL[i] += L * kr; revR[i] += R * kr;
         delL[i] += L * kd; delR[i] += R * kd;

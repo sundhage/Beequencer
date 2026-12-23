@@ -20,7 +20,8 @@ constexpr int kDrums = 7;             // kick snare clap chh ohh perc crash
 constexpr int kDrumParams = 8;        // per drum: level pitch decay tone pan + up to 3 extras
 constexpr int kMaxBlock = 128;
 constexpr int kMaxSampleRate = 96000;
-constexpr int kDspVersion = 1;
+constexpr int kDspVersion = 2;
+constexpr int kSources = 4;          // per-source monitor signals: synth 1-3, drums
 
 // Synth parameters, in the order of DEFAULT_PARAMS in web/js/synth.js.
 enum SynthParam : int {
@@ -229,6 +230,9 @@ public:
     void snap();                                      // after loading settings: no glide from the defaults
     void render(int n, float* outL, float* outR);    // n <= kMaxBlock
     int sounding(int synth) const { return synth >= 0 && synth < kSynths ? synths[synth].sounding() : 0; }
+    // Each source's own dry signal (mono) from the last render, for visuals:
+    // 0-2 synths, 3 drums (after the kit volume, before effects and limiter).
+    const float* source(int i) const { return src[i < 0 ? 0 : i >= kSources ? kSources - 1 : i]; }
     Synth synths[kSynths];
     DrumKit drums;
 private:
@@ -240,6 +244,8 @@ private:
     Smooth revReturn, master, kitVolume, kitReverb, kitDelay;
     float busL[kMaxBlock], busR[kMaxBlock], revL[kMaxBlock], revR[kMaxBlock], delL[kMaxBlock], delR[kMaxBlock];
     float kitL[kMaxBlock], kitR[kMaxBlock], wetL[kMaxBlock], wetR[kMaxBlock];
+    float tmpL[kMaxBlock], tmpR[kMaxBlock];
+    float src[kSources][kMaxBlock];
 };
 
 } // namespace hexdsp

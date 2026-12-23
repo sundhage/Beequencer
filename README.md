@@ -236,8 +236,13 @@ view); `Space` plays/stops, `F` is full screen. `?show` in the address opens it 
   burst into more sparks) and the pillar jumps; the kick sends a ring over the
   floor and nudges the camera, snares and claps spray sparks, the crash showers.
 - Glow (bloom), rims and stars follow the output level and the bass.
-- The camera alternates between a slow orbit over everything and following one
-  playhead at a time.
+- An aurora in the sky: one curtain per source (Synth 1, 2, 3 and the drums, in
+  their colours), each driven by its own audio. The waveform (held still like on
+  an oscilloscope, smoothed over time) folds and ripples the curtain; the level
+  sets how bright and tall it is; a silent source fades out. The sound engine
+  has an extra mono output per source for this (`dsp_source` in the wasm).
+- The camera cycles between a slow orbit over everything, following one playhead
+  at a time, and a low view across the honeycomb up at the aurora.
 
 It's `web/js/show.js`, loaded only when the show opens, on three.js (MIT),
 bundled with the bloom add-ons in `web/vendor/three.js`.
