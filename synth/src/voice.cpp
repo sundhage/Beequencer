@@ -103,7 +103,7 @@ void BandPass::set(float f, float bw, float sr)
 static const float kVoiceDefaults[V_COUNT] = {
     0.75f, 0.0f, 0.15f, 25, 5.2f, 1, 12,
     0.03f, 0.25f, 0.0f, 1.0f, 0.7f,
-    1, 0, 0.15f, 0, 6,
+    1, 0, 0.15f, 0, 1, 6,
 };
 
 void VoiceSynth::init(float sampleRate)
@@ -221,6 +221,16 @@ void VoiceSynth::buildTimeline(SungVoice& v)
 
 void VoiceSynth::noteOn(int note, int vel)
 {
+    // Legato: a voice released this very moment (100% gate: its note-off and
+    // this note-on share a sample) sings on. Its remaining coda consonants come
+    // first, then this syllable; formants, filters, phase and level carry on,
+    // and the pitch glides over.
+    if (p[V_LEGATO] >= 0.5f) {
+        SungVoice* prev = nullptr;
+        for (SungVoice& v : voices)
+            if (v.active && v.released && v.cur < v.nSeg && v.t - v.relAt <= 0.004f && (!prev || v.age > prev->age)) prev = &v;
+        if (prev) { legatoOn(*prev, note, vel); return; }
+    }
     for (SungVoice& v : voices) if (v.active && v.note == note && !v.released) release(v, true);
     const int maxV = (int) clamp_(p[V_MAXVOICES], 1.f, (float) kVoiceVoices);
     if (sounding() >= maxV) {
@@ -250,10 +260,43 @@ void VoiceSynth::noteOn(int note, int vel)
     for (int c = 0; c < kChoirMax; ++c) v.ph[c] = (float) c * 0.31f;
 }
 
+void VoiceSynth::legatoOn(SungVoice& v, int note, int vel)
+{
+    // what is left of the old syllable, without its closing fade
+    Segment rest[kMaxSegments];
+    int nRest = 0;
+    const float restT = v.segT;
+    for (int i = v.cur; i < v.nSeg - 1 && nRest < kMaxSegments; ++i) if (v.seg[i].dur >= 0.f) rest[nRest++] = v.seg[i];
+    buildTimeline(v);
+    const int nNew = v.nSeg;
+    const int room = kMaxSegments - nNew;
+    const int keep = nRest < room ? nRest : room;
+    for (int i = nNew - 1; i >= 0; --i) v.seg[i + keep] = v.seg[i];
+    for (int i = 0; i < keep; ++i) v.seg[i] = rest[i];
+    v.nSeg = nNew + keep;
+    v.codaFrom += keep;
+    v.cur = 0;
+    v.segT = keep > 0 ? restT : 0.f;
+    const float oldFreq = v.freq * (v.glideTime > 0.f && v.noteT < v.glideTime ? pow_(v.glideFrom, 1.f - v.noteT / v.glideTime) : 1.f);
+    v.note = note;
+    v.age = ++ageCounter;
+    v.freq = 440.f * exp2_(((float) note - 69.f) / 12.f);
+    v.glideFrom = oldFreq / v.freq;
+    v.glideTime = max_(p[V_GLIDE], 0.02f + 0.06f * clamp_(p[V_HUMAN], 0.f, 1.f));
+    lastFreq = v.freq;
+    v.ampTarget = pow_((float) vel / 127.f, 1.2f);
+    v.released = false;
+    v.relAt = -1;
+    v.relT = 0;
+    v.noteT = 0;
+    v.legato = true;
+}
+
 void VoiceSynth::release(SungVoice& v, bool fast)
 {
     if (!v.active || v.released) return;
     v.released = true;
+    v.relAt = v.t;
     v.relT = 0;
     if (fast) { v.cur = v.nSeg; return; }        // straight to the fade
     // leave the vowel for the coda (if the vowel was reached; otherwise the
@@ -342,8 +385,8 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
             v.nasalR.set(270.f * (1.f + 0.1f * gender), 100.f, sr);
             // ---- pitch: glide between notes, a scoop into the note (human), vibrato, bend
             float glideMul = 1.f;
-            if (v.glideTime > 0.f && v.t < v.glideTime) glideMul = pow_(v.glideFrom, 1.f - v.t / v.glideTime);
-            const float scoop = human * -40.f * exp_(-v.t / 0.05f);
+            if (v.glideTime > 0.f && v.noteT < v.glideTime) glideMul = pow_(v.glideFrom, 1.f - v.noteT / v.glideTime);
+            const float scoop = v.legato ? 0.f : human * -40.f * exp_(-v.noteT / 0.05f);
             const float vibOnset = human > 0.f ? clamp_((v.t - 0.15f * human) / (0.35f * human + 0.001f), 0.f, 1.f) : 1.f;
             const float vibDepth = p[V_VIBDEPTH] * (0.35f + 0.65f * human) * vibOnset + (float) modValue / 127.f * 60.f;
             const float f0 = v.freq * glideMul * bendMul * exp2_((scoop + vibShape * vibDepth) / 1200.f);
@@ -386,6 +429,7 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
                 if (!done) v.amp = min_(v.ampTarget, v.amp + ampInc);
                 mixBuf[i] += y * v.amp;
                 v.t += dt;
+                v.noteT += dt;
             }
         }
         // level -> pan -> buses

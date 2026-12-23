@@ -234,6 +234,7 @@ export const VOICE_SECTIONS = [
     ['attack', 'Attack', 0.002, 1, 0, ms, 'log'],
     ['release', 'Release', 0.01, 3, 0, ms, 'log'],
     ['glide', 'Glide', 0, 0.5, 0.005, v => (v <= 0 ? 'off' : ms(v))],
+    ['legato', 'Legato at 100% gate', 'check'],
   ] },
   { title: 'Output', items: [
     ['level', 'Level', 0, 1.5, 0.01, pct],
@@ -245,7 +246,7 @@ export const VOICE_SECTIONS = [
 export const VOICE_DEFAULTS = {
   human: 0.75, gender: 0, breath: 0.15, vibratoDepth: 25, vibratoRate: 5.2, choir: 1, detune: 12,
   attack: 0.03, release: 0.25, glide: 0, consonants: 1, brightness: 0.7,
-  level: 1, pan: 0, reverbSend: 0.15, delaySend: 0, maxVoices: 6,
+  level: 1, pan: 0, reverbSend: 0.15, delaySend: 0, legato: 1, maxVoices: 6,
 };
 export const VOICE_KEYS = Object.keys(VOICE_DEFAULTS);           // engine ids, in order
 export const VOICE_SOUND_KEYS = VOICE_KEYS.filter(k => k !== 'maxVoices');
@@ -261,21 +262,25 @@ export const VOICE_PRESETS = [
 ];
 export function normalizeVoiceParams(v) {
   const out = { ...VOICE_DEFAULTS };
-  if (v) for (const k of VOICE_KEYS) if (typeof v[k] === 'number' && isFinite(v[k])) out[k] = v[k];
+  if (v) for (const k of VOICE_KEYS) {
+    if (typeof v[k] === 'boolean') out[k] = v[k] ? 1 : 0;
+    else if (typeof v[k] === 'number' && isFinite(v[k])) out[k] = v[k];
+  }
   return out;
 }
 
 // Voice cells change the voice by sending CCs on channel 4, like drum cells:
-// CC 20 + the parameter's place in VOICE_SOUND_KEYS (robot↔human 20, male↔female 21...).
+// CC 20 + the parameter's place among the sliders (robot↔human 20, male↔female 21...).
 const VOICE_CC_BASE = 20;
+const VOICE_CC_KEYS = VOICE_SOUND_KEYS.filter(k => typeof VOICE_SPEC.get(k)?.[2] === 'number');
 export const voiceParamCC = key => {
-  const i = VOICE_SOUND_KEYS.indexOf(key);
+  const i = VOICE_CC_KEYS.indexOf(key);
   return i < 0 ? -1 : VOICE_CC_BASE + i;
 };
 export function voiceParamForCC(cc) {
-  const key = VOICE_SOUND_KEYS[cc - VOICE_CC_BASE];
+  const key = VOICE_CC_KEYS[cc - VOICE_CC_BASE];
   return key ? { key, spec: VOICE_SPEC.get(key) } : null;
 }
 export const VOICE_PARAM_LIST = VOICE_SECTIONS.map(s => ({
-  title: s.title, items: s.items.map(i => ({ cc: voiceParamCC(i[0]), key: i[0], label: i[1] })),
+  title: s.title, items: s.items.filter(i => voiceParamCC(i[0]) >= 0).map(i => ({ cc: voiceParamCC(i[0]), key: i[0], label: i[1] })),
 }));

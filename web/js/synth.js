@@ -281,12 +281,12 @@ export class Voice {
   setParam(name, value, t = 0) {
     const id = VOICE_KEYS.indexOf(name);
     if (id < 0) return;
-    this.params[name] = value;
+    this.params[name] = typeof value === 'boolean' ? +value : value;
     this.rack._send(['v', t, id, +value || 0]);
   }
 
   applyParams(p) {
-    for (const k of VOICE_SOUND_KEYS) if (p && typeof p[k] === 'number') this.setParam(k, p[k]);
+    for (const k of VOICE_SOUND_KEYS) if (p && (typeof p[k] === 'number' || typeof p[k] === 'boolean')) this.setParam(k, +p[k]);
   }
 
   soundParams() { return Object.fromEntries(VOICE_SOUND_KEYS.map(k => [k, this.params[k]])); }
@@ -318,7 +318,8 @@ export class Voice {
 
   // [[cc, value]] matching the current sound (relative changes in cells start here)
   ccValues() {
-    return VOICE_SOUND_KEYS.map(k => { const m = voiceParamForCC(voiceParamCC(k)); return [voiceParamCC(k), specToCC(m.spec, this.params[k])]; });
+    return VOICE_SOUND_KEYS.filter(k => voiceParamCC(k) >= 0)
+      .map(k => [voiceParamCC(k), specToCC(voiceParamForCC(voiceParamCC(k)).spec, this.params[k])]);
   }
 
   allOff() { this.rack._send(['m', 0, 0xB0 | this.channel, 120, 0]); }

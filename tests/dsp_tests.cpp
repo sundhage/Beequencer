@@ -273,6 +273,21 @@ static void testVoice()
     CHECK(r.voice.sounding() == 2);
     r.allOff(); render(r, 0.3f);
     CHECK(r.voice.sounding() == 0);
+    // legato: a note-on right at the previous note-off (100% gate) sings on in the same voice
+    for (int leg = 0; leg < 2; ++leg) {
+        dry(r); r.setVoiceParam(V_LEGATO, (float) leg); r.snap();
+        const uint8_t hel[3] = { PH_HH, PH_EH, PH_L }, lo[2] = { PH_L, PH_OW };
+        r.stageSyllable(hel, 3); r.midi(0x93, 57, 100);
+        render(r, 0.4f);
+        r.midi(0x83, 57, 0);
+        r.stageSyllable(lo, 2); r.midi(0x93, 60, 100);
+        const Stats s2 = render(r, 0.05f);
+        CHECK(s2.finite);
+        CHECK(r.voice.active() == (leg ? 1 : 2));   // without legato the old one rings out beside it
+        CHECK(r.voice.sounding() == 1);
+        r.midi(0x83, 60, 0); render(r, 1.0f);
+        CHECK(r.voice.active() == 0);
+    }
 }
 
 int main()

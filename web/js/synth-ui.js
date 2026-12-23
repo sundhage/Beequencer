@@ -427,7 +427,8 @@ export function mountSynthUI(roots, rack, { onActivity, onChange } = {}) {
       const d = makeSection(sec.title);
       for (const spec of sec.items) {
         const c = makeControl(spec, (k, v) => voice.setParam(k, v), () => { markVoiceEdited(); changed(); }, k => VOICE_DEFAULTS[k]);
-        c.row.title = `CC ${voiceParamCC(spec[0])} from a cell on channel 4`;
+        if (voiceParamCC(spec[0]) >= 0) c.row.title = `CC ${voiceParamCC(spec[0])} from a cell on channel 4`;
+        else if (spec[0] === 'legato') c.row.title = 'A note that starts as the previous one ends (gate 100%, or a hold) glides on from it: no new attack, the formants and pitch slide over';
         d.appendChild(c.row);
         singControls.set(spec[0], c);
       }

@@ -176,6 +176,12 @@ lasts: the consonants before the vowel come first, the vowel is held, and the
 consonants after it are sung when the note ends. A **hold** cell keeps the vowel
 going; a **rest** is silent. A cell without a syllable sings "ah".
 
+**Legato:** at **100% gate** (a note-on just as the previous note ends) the
+voice sings on instead of starting over: the last syllable's closing consonants
+lead straight into the next one, the formants and level carry on and the pitch
+slides over (quicker for a robot, smoother for a human). Lower gates give
+separate notes. **Legato at 100% gate** in the Voice tab switches it off.
+
 - **Typing a lyric:** select a voice cell, press **Enter** (or click the
   **Syllable** field), type, and press **Enter** again: the syllable is kept and
   the next cell along the path is selected, so `hel` ⏎ `lo` ⏎ `world` ⏎ fills a

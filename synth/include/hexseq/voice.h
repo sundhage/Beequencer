@@ -28,7 +28,9 @@ enum Phoneme : uint8_t {
 enum VoiceParam : int {
     V_HUMAN, V_GENDER, V_BREATH, V_VIBDEPTH, V_VIBRATE, V_CHOIR, V_DETUNE,
     V_ATTACK, V_RELEASE, V_GLIDE, V_CONSONANTS, V_BRIGHT,
-    V_LEVEL, V_PAN, V_REVSEND, V_DELSEND, V_MAXVOICES,
+    V_LEVEL, V_PAN, V_REVSEND, V_DELSEND,
+    V_LEGATO,      // 1: a note-on right as the previous note ends (100% gate) carries on from it
+    V_MAXVOICES,
     V_COUNT
 };
 
@@ -70,6 +72,9 @@ struct SungVoice {
     int note = 0;
     uint32_t age = 0;
     float t = 0, segT = 0, relT = 0;
+    float noteT = 0;          // time since this note's note-on (t keeps running through legato notes)
+    float relAt = -1;         // t at note-off
+    bool legato = false;      // this note carried on from the previous one
     // timeline
     Segment seg[kMaxSegments];
     int nSeg = 0, cur = 0, codaFrom = 0;     // codaFrom: first segment after the vowel
@@ -100,10 +105,12 @@ public:
     void allOff(bool fast);
     void render(int n, float* outL, float* outR, float* revL, float* revR, float* delL, float* delR, float* mono);
     int sounding() const;
+    int active() const { int n = 0; for (const SungVoice& v : voices) n += v.active ? 1 : 0; return n; } // incl. releasing
     void snap();
 private:
     void buildTimeline(SungVoice& v);
     void release(SungVoice& v, bool fast);
+    void legatoOn(SungVoice& v, int note, int vel);
     float sr = 48000;
     SungVoice voices[kVoiceVoices];
     uint8_t staged[kMaxSyllable];
