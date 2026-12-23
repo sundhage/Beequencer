@@ -104,6 +104,7 @@ static const float kVoiceDefaults[V_COUNT] = {
     0.75f, 0.0f, 0.15f, 25, 5.2f, 1, 12,
     0.03f, 0.25f, 0.0f, 1.0f, 0.7f,
     1, 0, 0.15f, 0, 1, 6,
+    1.0f, 1.0f, 1.0f, 0.55f, 1.0f,
 };
 
 void VoiceSynth::init(float sampleRate)
@@ -169,34 +170,44 @@ void VoiceSynth::buildTimeline(SungVoice& v)
     if (nuc < 0) { nuc = n - 1; for (int i = n - 1; i >= 0; --i) if (kPh[ph[i]].voiced) { nuc = i; break; } }
     const Ph& V = kPh[ph[nuc]];
     const Target vow = isVowel(ph[nuc]) ? vowelTarget(V.f1, V.f2, V.f3) : Target{ V.f1, V.f2, V.f3, 80, 110, 160, V.av, V.af, V.fc, V.fbw, 0, V.kind == K_NASAL ? 1.f : 0.f };
-    const float cons = clamp_(p[V_CONSONANTS], 0.f, 2.f);
+    const float hard = clamp_(p[V_CONSONANTS], 0.f, 2.f), soft = clamp_(p[V_SOFTCONS], 0.f, 2.f);
+    const float hardTr = clamp_(p[V_HARDTRANS], 0.f, 2.f), softTr = clamp_(p[V_SOFTTRANS], 0.f, 2.f);
+    const float len = clamp_(p[V_CONSLEN], 0.5f, 2.f);
     v.nSeg = 0;
-    auto add = [&](const Target& t, float dur, float glide) {
-        if (v.nSeg < kMaxSegments) v.seg[v.nSeg++] = Segment{ t, dur, glide };
+    auto add = [&](const Target& t, float dur, float glide, float burst = 0.f, float burstTau = 0.f) {
+        if (v.nSeg < kMaxSegments) v.seg[v.nSeg++] = Segment{ t, dur >= 0.f ? dur * len : dur, glide, burst, burstTau };
     };
     // a consonant; `next` is the vowel it leads into or comes out of (for HH and aspiration)
     auto consonant = [&](int id, const Target& next, bool onset, int prev) {
         const Ph& c = kPh[id];
-        Target t{ c.f1, c.f2, c.f3, 90, 120, 180, c.av, c.af * cons, c.fc, c.fbw, 0, 0 };
+        const float lvl = c.voiced ? soft : hard;              // b d g v z... or p t k s f...
+        Target t{ c.f1, c.f2, c.f3, 90, 120, 180, c.av, c.af * lvl, c.fc, c.fbw, 0, 0 };
         switch (c.kind) {
-            case K_ASP: { Target h = next; h.av = 0; h.ah = 0.8f * cons; add(h, c.dur, 0.01f); break; }
+            case K_ASP: { Target h = next; h.av = 0; h.ah = 0.8f * hard; add(h, c.dur, 0.012f); break; }
             case K_GLIDE: add(t, c.dur, 0.035f); break;
             case K_NASAL: t.nasal = 1; add(t, c.dur, 0.02f); break;
-            case K_FRIC: add(t, c.dur, 0.015f); break;
+            case K_FRIC:
+                // a voiced fricative: more of its hum, so z, v, zh are heard as voiced
+                if (c.voiced) t.av = min_(1.f, c.av * (0.6f + 0.5f * soft));
+                add(t, c.dur, 0.02f);
+                break;
             case K_STOP:
             case K_AFFRIC: {
                 Target closure = t; closure.af = 0; closure.ah = 0;
-                closure.av = c.voiced ? 0.15f : 0.f;           // a voiced stop hums through the closure
+                closure.av = c.voiced ? 0.3f * soft : 0.f;     // a voiced stop hums through the closure (the voice bar)
                 closure.f1 = 200;
                 add(closure, onset ? 0.025f : 0.045f, 0.008f);
-                Target burst = t; burst.av = c.voiced ? 0.3f : 0.f; burst.af = c.af * cons;
-                add(burst, 0.012f, 0.001f);
+                // the release: a short noise transient (decaying, through its band and the
+                // formants), with the formants moving from the consonant towards the vowel
+                Target rel = t; rel.af = 0; rel.av = c.voiced ? 0.55f * min_(1.f, soft) : 0.f;
+                const float tr = (c.voiced ? softTr * 0.75f : hardTr) * c.af * lvl;
+                add(rel, 0.015f, 0.004f, tr, c.voiced ? 0.005f : 0.008f);
                 if (c.kind == K_AFFRIC) {                      // ch = t + sh, jh = d + zh
-                    Target fr = t; fr.af = 0.9f * cons; fr.av = c.voiced ? 0.5f : 0.f;
-                    add(fr, c.dur - 0.03f, 0.01f);
+                    Target fr = t; fr.af = 0.9f * lvl; fr.av = c.voiced ? 0.5f : 0.f;
+                    add(fr, c.dur - 0.03f, 0.012f);
                 } else if (!c.voiced && onset && prev != PH_S) { // p t k: a breath before the vowel (not after s)
-                    Target asp = next; asp.av = 0; asp.ah = 0.6f * cons;
-                    add(asp, 0.035f, 0.004f);
+                    Target asp = next; asp.av = 0; asp.ah = 0.6f * hard;
+                    add(asp, 0.035f, 0.006f);
                 }
                 break;
             }
@@ -290,6 +301,7 @@ void VoiceSynth::legatoOn(SungVoice& v, int note, int vel)
     v.relT = 0;
     v.noteT = 0;
     v.legato = true;
+    v.burstSeg = -1;
 }
 
 void VoiceSynth::release(SungVoice& v, bool fast)
@@ -341,6 +353,10 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
     const float bendMul = exp2_(bendNorm * 2.f / 12.f);
     const float tiltC = 1.f - exp_(-kTwoPi * (900.f + 9000.f * clamp_(p[V_BRIGHT], 0.f, 1.f)) / sr);
     const float atk = max_(p[V_ATTACK], 0.002f), relTau = max_(p[V_RELEASE], 0.01f) / 4.f;
+    // the noise's tone: a low-pass before the fricative bands (dark tames the "hi-hat" sizzle)
+    const float hiss = clamp_(p[V_HISS], 0.f, 1.f);
+    const float hissC = 1.f - exp_(-kTwoPi * (1800.f + 12000.f * hiss * hiss) / sr);
+    const float hissGain = 1.6f - 0.6f * hiss;
 
     for (int start = 0; start < n; start += kCtrl) {
         const int len = (int) min_((float) kCtrl, (float) (n - start));
@@ -365,12 +381,19 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
                 }
             }
             const bool done = v.cur >= v.nSeg;
-            // ---- glide the parameters towards the segment's target
+            // ---- glide the parameters towards the segment's target; noise fades in and
+            // out over at least 12 ms (no switched-on hiss, even for the robot)
             if (!done) {
                 const Segment& s = v.seg[v.cur];
                 const float k = 1.f - exp_(-blockDt / max_(0.001f, s.glide * glideScale));
+                const float kn = 1.f - exp_(-blockDt / max_(0.012f, s.glide * glideScale));
                 float* cur = &v.p.f1; const float* tgt = &s.t.f1;
-                for (int i = 0; i < 12; ++i) cur[i] += (tgt[i] - cur[i]) * k;
+                for (int i = 0; i < 12; ++i) cur[i] += (tgt[i] - cur[i]) * (i == 7 || i == 10 ? kn : k);
+                if (s.burst > 0.f && v.burstSeg != v.cur) {     // a stop's release: fire its transient
+                    v.burstSeg = v.cur;
+                    v.burstEnv = s.burst;
+                    v.burstCoef = exp_(-dt / max_(0.001f, s.burstTau));
+                }
             }
             // ---- amplitude: attack, hold, fade after the coda
             if (done) { v.relT += blockDt; v.amp *= exp_(-blockDt / relTau); if (v.amp < 1e-4f || v.relT > 3.f) { v.active = false; continue; } }
@@ -419,13 +442,18 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
                 v.lp += (src - v.lp) * tiltC;              // brightness
                 src = v.lp;
                 const float nz = v.noise.next();
-                // voicing + breath, and aspiration, through the formant cascade
-                float x = src * av + nz * (breath * 0.25f * av + ah * 0.5f);
+                const float be = v.burstEnv; v.burstEnv *= v.burstCoef;
+                // voicing + breath, aspiration and part of a burst, through the formant cascade
+                float x = src * av + nz * (breath * 0.25f * av + ah * 0.5f + be * 0.35f);
                 float y = v.r[0].run(x);
                 y = v.r[1].run(y); y = v.r[2].run(y); y = v.r[3].run(y); y = v.r[4].run(y);
                 if (nasal > 0.f) y = y * (1.f - 0.65f * nasal) + v.nasalR.run(src * av) * nasal * 0.9f;
-                // frication: noise through its own band
-                y += v.fric.run(nz) * af * 3.0f;
+                // frication: toned noise through its own band; in a voiced fricative the
+                // noise pulses with the vocal folds (Klatt), so z and v buzz rather than hiss
+                v.hissLp += (nz - v.hissLp) * hissC;
+                float fz = v.hissLp * hissGain;
+                if (av > 0.05f) fz *= 1.f - min_(1.f, av) * 0.6f * (1.f - v.prevFlow[0]);
+                y += v.fric.run(fz) * (af * 3.0f + be * 2.2f);
                 if (!done) v.amp = min_(v.ampTarget, v.amp + ampInc);
                 mixBuf[i] += y * v.amp;
                 v.t += dt;

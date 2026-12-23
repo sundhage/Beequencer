@@ -217,30 +217,31 @@ const DUR = { CH: 0.09, JH: 0.08, DH: 0.06, F: 0.1, HH: 0.07, L: 0.07, M: 0.08, 
   S: 0.1, SH: 0.1, TH: 0.09, V: 0.06, W: 0.06, Y: 0.06, Z: 0.08, ZH: 0.08 };
 const UNVOICED = new Set(['CH', 'F', 'HH', 'K', 'P', 'S', 'SH', 'T', 'TH']);
 
-function consonantTime(p, onset, prev) {
+function consonantTime(p, onset, prev, len) {
   switch (KIND[p]) {
-    case 'stop': return (onset ? 0.025 : 0.045) + 0.012 + (onset && UNVOICED.has(p) && prev !== 'S' ? 0.035 : 0);
-    case 'affric': return (onset ? 0.025 : 0.045) + 0.012 + DUR[p] - 0.03;
-    case 'vowel': return 0.13;
-    case 'diph': return 0.23;
-    default: return DUR[p] || 0;
+    case 'stop': return ((onset ? 0.025 : 0.045) + 0.015 + (onset && UNVOICED.has(p) && prev !== 'S' ? 0.035 : 0)) * len;
+    case 'affric': return ((onset ? 0.025 : 0.045) + 0.015 + DUR[p] - 0.03) * len;
+    case 'vowel': return 0.13 * len;
+    case 'diph': return 0.23 * len;
+    default: return (DUR[p] || 0) * len;
   }
 }
 
-// { onset, coda } in seconds for phoneme names (as syllableToPhonemes gives them)
-export function syllableTiming(ph) {
+// { onset, coda } in seconds for phoneme names (as syllableToPhonemes gives them);
+// len: the voice's consonant length setting
+export function syllableTiming(ph, len = 1) {
   if (!ph.length) return { onset: 0, coda: 0 };
   let nuc = ph.findIndex(p => VOWELS.has(p));
   if (nuc < 0) { nuc = ph.length - 1; for (let i = ph.length - 1; i >= 0; i--) if (VOICED.has(ph[i])) { nuc = i; break; } }
-  let onset = 0, coda = KIND[ph[nuc]] === 'diph' ? 0.14 : 0;
+  let onset = 0, coda = KIND[ph[nuc]] === 'diph' ? 0.14 * len : 0;
   // the ear hears a syllable start where it gets voiced: glides and nasals
   // just before the vowel (the r of "str", the l of "pl") count half
   let sonorant = true;
   for (let i = nuc - 1; i >= 0; i--) {
     const k = KIND[ph[i]];
     sonorant = sonorant && (k === 'glide' || k === 'nasal');
-    onset += consonantTime(ph[i], true, ph[i - 1]) * (sonorant ? 0.5 : 1);
+    onset += consonantTime(ph[i], true, ph[i - 1], len) * (sonorant ? 0.5 : 1);
   }
-  for (let i = nuc + 1; i < ph.length; i++) coda += consonantTime(ph[i], false, ph[i - 1]);
+  for (let i = nuc + 1; i < ph.length; i++) coda += consonantTime(ph[i], false, ph[i - 1], len);
   return { onset, coda };
 }

@@ -1,7 +1,7 @@
 import { DrumKit } from './drums.js';
 import { FACTORY_PRESETS, RACK_PRESETS } from './presets.js';
 import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams, paramToCC,
-  VOICE_KEYS, VOICE_SOUND_KEYS, normalizeVoiceParams, voiceParamForCC, specFromCC, specToCC, voiceParamCC } from './synth-params.js';
+  VOICE_KEYS, VOICE_SOUND_KEYS, VOICE_ENGINE_IDS, normalizeVoiceParams, voiceParamForCC, specFromCC, specToCC, voiceParamCC } from './synth-params.js';
 import { syllableIds, syllableToPhonemes, syllableTiming } from './g2p.js';
 
 export { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS };
@@ -290,8 +290,8 @@ export class Voice {
 
   setParam(name, value, t = 0) {
     if (name === 'autoLead' || name === 'lead') { this.params[name] = typeof value === 'boolean' ? +value : value; return; } // timing: here only
-    const id = VOICE_KEYS.indexOf(name);
-    if (id < 0) return;
+    const id = VOICE_ENGINE_IDS[name];
+    if (id === undefined) return;
     this.params[name] = typeof value === 'boolean' ? +value : value;
     this.rack._send(['v', t, id, +value || 0]);
   }
@@ -306,7 +306,7 @@ export class Voice {
     const key = syllable || '';
     let v = this._ids.get(key);
     if (!v) {
-      v = { ids: syllableIds(key), ...syllableTiming(syllableToPhonemes(key)) };
+      v = { ids: syllableIds(key), ph: syllableToPhonemes(key) };
       if (this._ids.size > 500) this._ids.clear();
       this._ids.set(key, v);
     }
@@ -316,7 +316,8 @@ export class Voice {
 
   // how early a note-on is sent: its onset (+ the previous syllable's coda in legato) + Lead
   leadFor(syl, prev) {
-    const auto = this.params.autoLead ? syl.onset + (prev ? prev.coda : 0) : 0;
+    const len = this.params.consLength ?? 1;
+    const auto = this.params.autoLead ? syllableTiming(syl.ph, len).onset + (prev ? syllableTiming(prev.ph, len).coda : 0) : 0;
     return Math.max(-0.05, Math.min(VOICE_MAX_LEAD, auto + (this.params.lead || 0) / 1000));
   }
 

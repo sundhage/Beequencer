@@ -31,6 +31,12 @@ enum VoiceParam : int {
     V_LEVEL, V_PAN, V_REVSEND, V_DELSEND,
     V_LEGATO,      // 1: a note-on right as the previous note ends (100% gate) carries on from it
     V_MAXVOICES,
+    // consonants (V_CONSONANTS above is the level of the hard ones: p t k s sh f h ch)
+    V_SOFTCONS,    // level of the soft (voiced) ones: b d g v z zh dh jh
+    V_HARDTRANS,   // strength of the burst of p t k ch
+    V_SOFTTRANS,   // strength of the burst of b d g jh
+    V_HISS,        // tone of the noise: 0 dark .. 1 bright
+    V_CONSLEN,     // consonant length, x0.5 .. x2
     V_COUNT
 };
 
@@ -53,6 +59,8 @@ struct Segment {
     Target t;
     float dur;     // seconds; < 0: held until note-off (the vowel)
     float glide;   // seconds to reach this target
+    float burst;   // > 0: a stop's release starts here, a noise transient of this strength
+    float burstTau;// its decay (s)
 };
 
 struct Resonator {  // Klatt's two-pole resonator
@@ -90,6 +98,9 @@ struct SungVoice {
     BandPass fric;
     float prevFlow[kChoirMax] = {};
     float lp = 0; // spectral tilt
+    float hissLp = 0;               // the noise's tone
+    float burstEnv = 0, burstCoef = 0;
+    int burstSeg = -1;              // the segment whose burst has fired
 };
 
 class VoiceSynth {

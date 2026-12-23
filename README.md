@@ -210,15 +210,24 @@ consonants.
     Spell) to a soft glottal source with jitter, breath, a scoop into each note,
     late vibrato and smooth glides between sounds.
   - **Male ↔ female**: formant scale, open quotient and breathiness.
-  - breath, brightness, consonant strength, a **choir** of up to 4 detuned
-    voices, vibrato, attack, release, glide, level, pan and the sends.
+  - breath, brightness, a **choir** of up to 4 detuned voices, vibrato,
+    attack, release, glide, level, pan and the sends.
+  - **Consonants**: separate levels for the **hard** ones (p t k s sh f h ch)
+    and the **soft**, voiced ones (b d g v z zh dh jh), the strength of each
+    kind's **transient** (the burst when p/t/k or b/d/g opens), **hiss tone**
+    (the noise from dark to bright: darker sounds less like a hi-hat) and
+    **length** (×0.5–2; the timing follows). Noise fades in and out over at
+    least 12 ms, bursts are short decaying transients through the vowel's
+    formants, voiced stops hum through their closure, and the noise of z, v and
+    zh pulses with the vocal folds.
   - Presets: Singer, Soprano, Choir, Robot, Kraftwerk, Speak & Spell, Whisper.
   - **Sing** card: type a line, and each key on its keyboard sings the next
     syllable.
 - **Parameter changes** in voice cells set the voice's controls (as CCs on
   channel 4: robot↔human 20, male↔female 21, breath 22, vibrato 23, vibrato rate
-  24, choir 25, detune 26, attack 27, release 28, glide 29, consonants 30,
-  brightness 31, level 32, pan 33, reverb 34, delay 35), so a song can morph from
+  24, choir 25, detune 26, attack 27, release 28, glide 29, hard consonants 30,
+  brightness 31, level 32, pan 33, reverb 34, delay 35, soft consonants 36, hard
+  transient 37, soft transient 38, hiss tone 39, consonant length 40), so a song can morph from
   a robot into a choir. CC 1 adds vibrato, CC 7 is volume.
 - With an external MIDI output, channel 4 is plain notes (no syllables).
 - Export: the voice is its own stem (**Voice**). In show mode it gets a green

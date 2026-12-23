@@ -222,7 +222,14 @@ export const VOICE_SECTIONS = [
     ['gender', 'Male ↔ female', 0, 1, 0.01, genderFmt],
     ['breath', 'Breath', 0, 1, 0.01, pct],
     ['brightness', 'Brightness', 0, 1, 0.01, pct],
-    ['consonants', 'Consonants', 0, 2, 0.01, pct],
+  ] },
+  { title: 'Consonants', items: [
+    ['consonants', 'Hard (p t k s f)', 0, 2, 0.01, pct],
+    ['softCons', 'Soft (b d g v z)', 0, 2, 0.01, pct],
+    ['hardTransient', 'Hard transient', 0, 2, 0.01, pct],
+    ['softTransient', 'Soft transient', 0, 2, 0.01, pct],
+    ['hiss', 'Hiss tone', 0, 1, 0.01, v => (v < 0.3 ? `dark ${pct(v)}` : v > 0.75 ? `bright ${pct(v)}` : pct(v))],
+    ['consLength', 'Length', 0.5, 2, 0.01, v => `×${(+v).toFixed(2)}`],
   ] },
   { title: 'Choir & vibrato', items: [
     ['choir', 'Choir voices', 1, 4, 1, v => (v <= 1 ? 'solo' : `${v} voices`)],
@@ -253,7 +260,12 @@ export const VOICE_DEFAULTS = {
   level: 1, pan: 0, reverbSend: 0.15, delaySend: 0, legato: 1, maxVoices: 6,
   // timing, used by the JS side only (after maxVoices: not engine parameters)
   autoLead: 1, lead: 0,
+  // consonants (engine ids 18-22; CC 36-40)
+  softCons: 1, hardTransient: 1, softTransient: 1, hiss: 0.55, consLength: 1,
 };
+// engine ids (enum VoiceParam): the order of VOICE_DEFAULTS without the JS-only timing keys
+export const VOICE_ENGINE_IDS = Object.fromEntries(
+  Object.keys(VOICE_DEFAULTS).filter(k => k !== 'autoLead' && k !== 'lead').map((k, i) => [k, i]));
 export const VOICE_KEYS = Object.keys(VOICE_DEFAULTS);           // engine ids, in order
 export const VOICE_SOUND_KEYS = VOICE_KEYS.filter(k => k !== 'maxVoices');
 const VOICE_SPEC = new Map(VOICE_SECTIONS.flatMap(s => s.items.map(i => [i[0], i])));
