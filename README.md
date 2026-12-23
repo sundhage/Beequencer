@@ -236,10 +236,12 @@ view); `Space` plays/stops, `F` is full screen. `?show` in the address opens it 
   burst into more sparks) and the pillar jumps; the kick sends a ring over the
   floor and nudges the camera, snares and claps spray sparks, the crash showers.
 - Glow (bloom), rims and stars follow the output level and the bass.
-- An aurora in the sky: one curtain per source (Synth 1, 2, 3 and the drums, in
-  their colours), each driven by its own audio. The waveform (held still like on
-  an oscilloscope, smoothed over time) folds and ripples the curtain; the level
-  sets how bright and tall it is; a silent source fades out. The sound engine
+- An aurora in the sky: soft curtains for each source (Synth 1, 2, 3 and the
+  drums, in their colours, three layers each so they smear into each other),
+  each driven by its own audio. Slow waves travel along them and the tops lean
+  and sway; the waveform (held still like on an oscilloscope, smoothed in time
+  and along the curtain) adds folds; the level sets how bright and tall it is; a
+  silent source fades out. The sound engine
   has an extra mono output per source for this (`dsp_source` in the wasm).
 - The camera cycles between a slow orbit over everything, following one playhead
   at a time, and a low view across the honeycomb up at the aurora.

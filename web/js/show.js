@@ -109,82 +109,106 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
   const stars = new Points(starGeo, starMat);
   scene.add(stars);
 
-  // ---- aurora: one curtain per source (synth 1-3, drums) -------------------------------
-  // Each curtain is a long ribbon bent around the scene, high in the sky. Its own
-  // audio drives it: the waveform (triggered like an oscilloscope, smoothed over
-  // time) folds and ripples it, the level sets how bright and tall it is.
-  const WAVE_N = 128;
+  // ---- aurora: soft curtains, one set per source (synth 1-3, drums) -------------------
+  // Each source has three layered ribbons bent around the scene high in the
+  // sky. Slow waves travel along them and the tops lean and sway; the source's
+  // own audio (waveform held still like on an oscilloscope, smoothed in time and
+  // along the curtain) adds folds, its level sets brightness and height. Soft
+  // noise streaks, a soft lower hem and long faded ends smear it out.
+  const WAVE_N = 128, LAYERS = 3;
   const auroraVert = `
     uniform float uWave[${WAVE_N}]; uniform float uTime; uniform float uLevel; uniform float uRadius;
-    uniform float uA0; uniform float uSpan; uniform float uBase; uniform float uHeight; uniform vec2 uCenter;
+    uniform float uA0; uniform float uSpan; uniform float uBase; uniform float uHeight; uniform vec2 uCenter; uniform float uLayer;
     attribute float aU; attribute float aV;
     varying float vU; varying float vV; varying float vWave;
     float waveAt(float u) { float x = clamp(u, 0.0, 1.0) * ${WAVE_N - 1}.0; int i = int(floor(x)); int j = min(i + 1, ${WAVE_N - 1});
       return mix(uWave[i], uWave[j], fract(x)); }
     void main() {
+      float t = uTime, L = uLayer;
       float w = waveAt(aU);
       vWave = w; vU = aU; vV = aV;
-      float ang = uA0 + aU * uSpan + sin(aU * 7.0 + uTime * 0.13) * 0.05;
-      float fold = w * (6.0 + 10.0 * aV) + sin(aU * 23.0 + uTime * 0.7) * 2.0 * aV;   // the curtain folds with the sound
-      float rad = uRadius + fold;
-      float h = uBase + aV * uHeight * (0.35 + 0.9 * uLevel) * (0.85 + 0.3 * sin(aU * 9.0 - uTime * 0.4));
-      vec3 p = vec3(uCenter.x + cos(ang) * rad, h + w * 3.0 * (1.0 - aV), uCenter.y + sin(ang) * rad);
+      float swell = 0.6 + uLevel;
+      // slow waves travelling along the curtain, plus the sound's folds
+      float fold = (sin(aU * 8.0 - t * 0.45 + L * 1.7) * 4.0 + sin(aU * 15.0 + t * 0.7 + L) * 2.0) * swell
+                 + w * (7.0 + 9.0 * aV);
+      // the top leans and sways more than the hem
+      float lean = aV * aV * (6.0 * sin(aU * 4.0 + t * 0.25 + L * 2.3) + 3.0 * sin(aU * 11.0 - t * 0.5));
+      float ang = uA0 + aU * uSpan + 0.05 * sin(aU * 5.0 + t * 0.15 + L);
+      float rad = uRadius + fold * (0.55 + 0.6 * aV) + lean;
+      float h = uBase + aV * uHeight * (0.45 + 0.8 * uLevel) * (0.78 + 0.28 * sin(aU * 6.0 - t * 0.35 + L * 1.3))
+              + sin(aU * 10.0 + t * 0.6 + L) * 1.5 * (1.0 - aV);
+      vec3 p = vec3(uCenter.x + cos(ang) * rad, h, uCenter.y + sin(ang) * rad);
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`;
   const auroraFrag = `
-    uniform vec3 uColor; uniform float uLevel; uniform float uTime; varying float vU; varying float vV; varying float vWave;
+    uniform vec3 uColor; uniform float uLevel; uniform float uTime; uniform float uLayer; uniform float uGain;
+    varying float vU; varying float vV; varying float vWave;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+    float fbm(vec2 p) { return 0.55 * noise(p) + 0.3 * noise(p * 2.1 + 3.1) + 0.15 * noise(p * 4.3 + 7.7); }
     void main() {
-      float edge = smoothstep(0.0, 0.06, vU) * smoothstep(1.0, 0.94, vU);          // soft ends
-      float bottom = exp(-vV * 4.0);                                                 // bright lower hem
-      float rays = 0.55 + 0.45 * sin(vU * 260.0 + uTime * 1.7 + vWave * 6.0);        // vertical rays
-      rays *= 0.7 + 0.3 * sin(vU * 61.0 - uTime * 0.9);
-      float fade = (1.0 - vV) * (1.0 - vV);
-      float a = edge * (0.12 + uLevel) * (0.45 + 0.8 * abs(vWave)) * (bottom * 1.1 + fade * rays * 0.9) * 1.6;
-      vec3 col = mix(uColor, vec3(0.75, 1.0, 0.85), 0.18 * bottom) * (0.6 + 0.8 * bottom);
+      float ends = smoothstep(0.0, 0.25, vU) * smoothstep(1.0, 0.75, vU);
+      // soft vertical streaks drifting sideways, stretched upwards
+      float streak = fbm(vec2(vU * 46.0 + uLayer * 11.0 + uTime * 0.12, vV * 1.3 - uTime * 0.08));
+      streak = smoothstep(0.15, 0.85, streak);
+      float hem = smoothstep(0.0, 0.14, vV) * exp(-vV * 2.6);     // soft bright lower edge
+      float body = pow(1.0 - vV, 1.6);
+      float a = ends * (0.1 + uLevel) * (0.5 + 0.7 * abs(vWave)) * (hem * 1.0 + body * streak * 0.8) * uGain;
+      vec3 top = uColor * vec3(0.8, 0.75, 1.15);                  // tops drift a little towards violet
+      vec3 col = mix(uColor * 1.15, top, smoothstep(0.2, 1.0, vV));
+      col = mix(col, vec3(0.8, 1.0, 0.9), 0.12 * hem);
+      a = min(a, 0.55);                                          // no layer burns out on its own
       gl_FragColor = vec4(col * a, a);
     }`;
   const auroraGeo = new BufferGeometry();
   {
-    const SEG = 220, pos = [], us = [], vs = [], idx = [];
-    for (let i = 0; i <= SEG; i++) for (let j = 0; j <= 1; j++) { pos.push(0, 0, 0); us.push(i / SEG); vs.push(j); }
-    for (let i = 0; i < SEG; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const SU = 300, SV = 10, pos = [], us = [], vs = [], idx = [];
+    for (let i = 0; i <= SU; i++) for (let j = 0; j <= SV; j++) { pos.push(0, 0, 0); us.push(i / SU); vs.push(j / SV); }
+    for (let i = 0; i < SU; i++) for (let j = 0; j < SV; j++) {
+      const a = i * (SV + 1) + j, b = a + SV + 1;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
     auroraGeo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
     auroraGeo.setAttribute('aU', new BufferAttribute(new Float32Array(us), 1));
     auroraGeo.setAttribute('aV', new BufferAttribute(new Float32Array(vs), 1));
     auroraGeo.setIndex(idx);
   }
-  const auroras = (sourceColors || ['#ffd000', '#00f0d8', '#ff3fa4', '#ff5a1f']).map((col, i) => {
-    const mat = new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false,
-      uniforms: {
-        uWave: { value: new Float32Array(WAVE_N) }, uTime: { value: 0 }, uLevel: { value: 0 }, uRadius: { value: 150 },
-        uA0: { value: 0 }, uSpan: { value: 2.4 }, uBase: { value: 30 }, uHeight: { value: 40 }, uCenter: { value: new Vector2() },
-        uColor: { value: new Color(col) },
-      },
-      vertexShader: auroraVert, fragmentShader: auroraFrag,
-    });
-    const mesh = new Mesh(auroraGeo, mat);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return { mesh, mat, level: 0, wave: mat.uniforms.uWave.value, buf: new Float32Array(2048) };
+  const auroras = (sourceColors || ['#ffd000', '#00f0d8', '#ff3fa4', '#ff5a1f']).map(col => {
+    const wave = new Float32Array(WAVE_N);
+    const layers = [];
+    for (let l = 0; l < LAYERS; l++) {
+      const mat = new ShaderMaterial({
+        transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false,
+        uniforms: {
+          uWave: { value: wave }, uTime: { value: 0 }, uLevel: { value: 0 }, uRadius: { value: 150 },
+          uA0: { value: 0 }, uSpan: { value: 2.4 }, uBase: { value: 30 }, uHeight: { value: 40 }, uCenter: { value: new Vector2() },
+          uColor: { value: new Color(col) }, uLayer: { value: l }, uGain: { value: [2.2, 1.5, 1.1][l] },
+        },
+        vertexShader: auroraVert, fragmentShader: auroraFrag,
+      });
+      const mesh = new Mesh(auroraGeo, mat);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      layers.push({ mesh, mat });
+    }
+    return { layers, level: 0, wave, raw: new Float32Array(WAVE_N), buf: new Float32Array(2048) };
   });
   function placeAuroras() {
     const R = Math.max(55, bounds.radius * 2.6);
-    auroras.forEach((a, i) => {
-      const u = a.mat.uniforms;
+    auroras.forEach((a, i) => a.layers.forEach((ly, l) => {
+      const u = ly.mat.uniforms;
       u.uCenter.value.set(bounds.cx, bounds.cz);
-      u.uRadius.value = R * (1 + i * 0.07);
-      u.uA0.value = -Math.PI / 2 + (i - 1.5) * 1.35 - 1.2; // spread around the sky, overlapping a little
-      u.uSpan.value = 2.6;
-      u.uBase.value = R * 0.2 + i * 4;
-      u.uHeight.value = R * 0.55;
-    });
+      u.uRadius.value = R * (1 + i * 0.06 + (l - 1) * 0.035);
+      u.uA0.value = -Math.PI / 2 + (i - 1.5) * 1.3 - 1.6 + (l - 1) * 0.12; // spread around the sky, overlapping
+      u.uSpan.value = 3.1;
+      u.uBase.value = R * 0.2 + i * 4 + l * 2.5;
+      u.uHeight.value = R * (0.55 + l * 0.08);
+    }));
   }
-  // the waveform: trigger on a rising zero crossing so it holds still, take 512
-  // samples down to WAVE_N, scale by the loudness, then ease towards it
   function updateAuroras(dt) {
     const ans = getSourceAnalysers?.();
-    const k = 1 - Math.exp(-dt * 10);
+    const kT = 1 - Math.exp(-dt * 4); // smoothing in time
     auroras.forEach((a, i) => {
       const an = ans?.[i];
       let rms = 0;
@@ -201,18 +225,22 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
         for (let j = 0; j < WAVE_N; j++) {
           let v = 0; const from = t0 + Math.floor(j * per), to = t0 + Math.floor((j + 1) * per);
           for (let m = from; m < to; m++) v += buf[m];
-          v = (v / Math.max(1, to - from)) * gain;
-          a.wave[j] += (v - a.wave[j]) * k;
+          a.raw[j] = (v / Math.max(1, to - from)) * gain;
         }
-      } else {
-        for (let j = 0; j < WAVE_N; j++) a.wave[j] *= 1 - k;
+      } else a.raw.fill(0);
+      // smoothing along the curtain (a wide blur), then in time
+      for (let j = 0; j < WAVE_N; j++) {
+        let v = 0, n = 0;
+        for (let m = Math.max(0, j - 5); m <= Math.min(WAVE_N - 1, j + 5); m++) { const wgt = 6 - Math.abs(m - j); v += a.raw[m] * wgt; n += wgt; }
+        a.wave[j] += (v / n - a.wave[j]) * kT;
       }
       const target = Math.min(1, rms * 9);
-      a.level += (target - a.level) * (target > a.level ? 1 - Math.exp(-dt * 8) : 1 - Math.exp(-dt * 1.2));
-      const u = a.mat.uniforms;
-      u.uLevel.value = a.level;
-      u.uTime.value = now;
-      a.mesh.visible = a.level > 0.01;
+      a.level += (target - a.level) * (target > a.level ? 1 - Math.exp(-dt * 5) : 1 - Math.exp(-dt * 0.9));
+      for (const ly of a.layers) {
+        ly.mat.uniforms.uLevel.value = a.level;
+        ly.mat.uniforms.uTime.value = now;
+        ly.mesh.visible = a.level > 0.01;
+      }
     });
   }
 
