@@ -493,7 +493,7 @@ void VoiceSynth::render(int n, float* outL, float* outR, float* revL, float* rev
             // level: the same loudness at any pitch and character (the pulse and the
             // formants make high notes and the human source ~3.4 dB/octave and ~12 dB
             // louder); kept well below the master limiter, near the synths' level
-            const float levelDb = -4.3f - 11.7f * human - 3.4f * log2_(max_(40.f, f0n) / 220.f);
+            const float levelDb = -0.3f - 11.7f * human - 3.4f * log2_(max_(40.f, f0n) / 220.f);
             const float dyn = dbToGain(levelDb) * (1.f + human * (0.12f * (1.f - exp_(-v.noteT / 0.35f)) + v.ampWander2));
             const float onsetBreath = v.legato ? 0.f : human * 0.35f * exp_(-v.noteT / 0.05f);
             const float ampInc = v.ampTarget * dt / atk;

@@ -244,7 +244,7 @@ export const VOICE_SECTIONS = [
     ['legato', 'Legato at 100% gate', 'check'],
   ] },
   { title: 'Output', items: [
-    ['level', 'Level', 0, 1.5, 0.01, pct],
+    ['level', 'Level', 0, 2, 0.01, pct],
     ['pan', 'Pan', -1, 1, 0.01, panFmt],
     ['reverbSend', 'Reverb send', 0, 1, 0.01, pct],
     ['delaySend', 'Delay send', 0, 1, 0.01, pct],
