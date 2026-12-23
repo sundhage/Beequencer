@@ -83,7 +83,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
         vec2 l = vXZ - ctr;
         float d = max(abs(l.x), max(abs(dot(l, vec2(0.5, 0.86603))), abs(dot(l, vec2(-0.5, 0.86603)))));
         float edge = smoothstep(0.075, 0.0, 0.86603 - d);
-        float fade = 1.0 - smoothstep(uRadius * 0.6, uRadius * 1.6, length(vXZ - uCenter));
+        float fade = 1.0 - smoothstep(uRadius * 0.45, uRadius * 1.15, length(vXZ - uCenter));
         gl_FragColor = vec4(uColor * 0.6, edge * fade * (0.09 + 0.10 * uPulse));
       }`,
   });
@@ -93,7 +93,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
   scene.add(floor);
   // the ground: opaque, in the colour of the night, out past the aurora, so
   // the aurora's lower edge (and the stars) sink below the horizon
-  const ground = new Mesh(new CircleGeometry(1400, 64), new MeshBasicMaterial({ color: bgColor }));
+  const ground = new Mesh(new CircleGeometry(1, 96), new MeshBasicMaterial({ color: bgColor }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   scene.add(ground);
@@ -102,8 +102,9 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
   const starGeo = new BufferGeometry();
   const starPos = new Float32Array(1500 * 3);
   for (let i = 0; i < 1500; i++) {
-    const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 0.9), rad = 260 + Math.random() * 200;
-    starPos.set([Math.sin(ph) * Math.cos(th) * rad, Math.cos(ph) * rad - 40, Math.sin(ph) * Math.sin(th) * rad], i * 3);
+    // a dome of unit size above the horizon (scaled to the world in buildCells)
+    const th = Math.random() * Math.PI * 2, ph = Math.acos(0.04 + Math.random() * 0.96), rad = 1 + Math.random() * 0.5;
+    starPos.set([Math.sin(ph) * Math.cos(th) * rad, Math.cos(ph) * rad, Math.sin(ph) * Math.sin(th) * rad], i * 3);
   }
   starGeo.setAttribute('position', new BufferAttribute(starPos, 3));
   const starMat = new ShaderMaterial({
@@ -201,7 +202,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     return { layers, level: 0, wave, raw: new Float32Array(WAVE_N), buf: new Float32Array(2048) };
   });
   function placeAuroras() {
-    const R = Math.max(55, bounds.radius * 2.6);
+    const R = bounds.world;
     auroras.forEach((a, i) => a.layers.forEach((ly, l) => {
       const u = ly.mat.uniforms;
       u.uCenter.value.set(bounds.cx, bounds.cz);
@@ -322,7 +323,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
   // ---- cells: pillars, rims and caps (instanced) ------------------------------------------
   let cellList = [], cellIndex = new Map(), cellState = [];
   let pillars = null, rims = null, caps = null;
-  const bounds = { cx: 0, cz: 0, radius: 10 };
+  const bounds = { cx: 0, cz: 0, radius: 10, world: 40 };
   const dummy = new Object3D();
 
   function buildCells() {
@@ -351,12 +352,18 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     if (!cellList.length) { x0 = x1 = z0 = z1 = 0; }
     bounds.cx = (x0 + x1) / 2; bounds.cz = (z0 + z1) / 2;
     bounds.radius = Math.max(6, Math.hypot(x1 - x0, z1 - z0) / 2 + 2);
-    floor.scale.set(bounds.radius * 5, bounds.radius * 5, 1);
+    // a small world: the aurora just outside the camera's path, the horizon
+    // (the edge of the ground) a little beyond it, the stars a low dome
+    bounds.world = Math.max(22, bounds.radius * 1.45 + 9);
+    floor.scale.set(bounds.world * 2, bounds.world * 2, 1);
+    ground.scale.set(bounds.world * 1.25, bounds.world * 1.25, 1);
+    stars.scale.setScalar(bounds.world * 1.7);
+    stars.position.set(bounds.cx, 0, bounds.cz);
     floor.position.set(bounds.cx, 0.001, bounds.cz);
     ground.position.set(bounds.cx, -0.02, bounds.cz);
     floorMat.uniforms.uCenter.value.set(bounds.cx, bounds.cz);
     floorMat.uniforms.uRadius.value = bounds.radius;
-    scene.fog.density = 0.9 / (bounds.radius * 4 + 30);
+    scene.fog.density = 1.2 / (bounds.world * 1.6 + 25);
     placeAuroras();
     camState.init = false;
   }
@@ -516,7 +523,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
         const c = alive.reduce((a, o) => a.add(o.m.position), new Vector3()).multiplyScalar(1 / alive.length);
         target.lerp(new Vector3(c.x, 0.5, c.z), 0.5);
       }
-      dist = R * 1.55 + 8; elev = 0.36 + Math.sin(now * 0.07) * 0.08;
+      dist = R * 1.3 + 7; elev = 0.36 + Math.sin(now * 0.07) * 0.08;
       target.y = R * 0.75; // look a little up: the sky (aurora) above the honeycomb
     }
     const want = new Vector3(target.x + Math.cos(s.az) * Math.cos(elev) * dist, target.y + Math.sin(elev) * dist, target.z + Math.sin(s.az) * Math.cos(elev) * dist);
