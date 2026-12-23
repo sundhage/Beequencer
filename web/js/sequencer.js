@@ -1950,7 +1950,7 @@ function moveSelectionByKey(keyName) {
 
 // Ctrl+←→↑↓: with one cell selected, a copy of it in the empty hex that way,
 // with an exit to it (a fork's copy cycles); the copy gets selected, so
-// repeating draws a chain
+// repeating draws a chain. Towards an existing cell it toggles the exit.
 function growByKey(keyName) {
   if (state.selection.size !== 1) { setStatus('Select one cell to grow from'); return; }
   const src = selectedCell();
@@ -1958,7 +1958,13 @@ function growByKey(keyName) {
   const d = arrowDir(keyName, src.r);
   const [q, r] = H.neighbor(src.q, src.r, d);
   const k = key(q, r);
-  if (state.cells.has(k)) { setStatus('There is already a cell there'); return; }
+  if (state.cells.has(k)) {
+    // a cell there: toggle the exit to it (the selection stays, to add more)
+    src.exits[d] = !src.exits[d];
+    commit();
+    setStatus(`${src.exits[d] ? 'Added' : 'Removed'} exit ${H.DIR_NAMES[d]} from ${src.q}, ${src.r}`);
+    return;
+  }
   if (state.cells.size >= MAX_CELLS) { setStatus(`The grid is full (${MAX_CELLS} cells).`); return; }
   const cell = { ...JSON.parse(JSON.stringify(src)), q, r, start: false };
   cell.exits = [false, false, false, false, false, false];

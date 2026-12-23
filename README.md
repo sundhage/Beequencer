@@ -428,7 +428,9 @@ brightness, CC7 volume, CC64 sustain and CC120/123. Channels 1–3 play Synth
     SE/SW so you stay in a column).
   - `Ctrl` + arrow (with one cell selected): a copy of the cell in the empty hex
     that way, with an exit to it, and selected, so repeating draws a chain. The
-    copy of a fork cell cycles; the copy is never a start cell.
+    copy of a fork cell cycles; the copy is never a start cell. Towards a cell
+    that is already there, it adds the exit to it, or removes it if it exists
+    (the selection stays, so you can add several).
   - `Shift+↑`/`↓` pitch (scale steps or the static note; with `Alt`: ±5 steps or
     an octave), `Shift+←`/`→` length (one note value; ms cells ±10 ms).
   - `,` relative ↔ static pitch, `.` (or `R`) rest, `H` hold, `Shift+E` cycle ↔
