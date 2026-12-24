@@ -1968,7 +1968,7 @@ async function loadImportFile(file) {
     const an = MI.analyzeMidi(midi);
     if (!an.lines.length) throw new Error('no notes in it');
     an.fileName = file.name.replace(/\.(mid|midi|kar|rmi)$/i, '');
-    imp = { an, roles: { ...an.roles } };
+    imp = { an, roles: { ...an.roles }, octaves: {} };
     $('impInfo').innerHTML = '';
     const b = document.createElement('b'); b.textContent = an.title || an.fileName;
     $('impInfo').append(b, ` · ${an.totalBars} bars · ${an.tempoAt(0)} BPM · ${an.timeSig.num}/${an.timeSig.den}` +
@@ -2011,7 +2011,19 @@ function renderImportTracks() {
       updateImportPreview();
     });
     const role = document.createElement('td'); role.append(sel);
-    tr.append(name, notes, range, lyr, role);
+    // octave: Auto puts a sung line in the voice's range (karaoke melodies are often an octave high)
+    const oct = document.createElement('td');
+    if (!l.isDrums) {
+      const os = document.createElement('select');
+      os.className = 'impoct';
+      os.dataset.line = l.id;
+      os.add(new Option('Auto', 'auto'));
+      for (const o of [-2, -1, 0, 1, 2]) os.add(new Option(o > 0 ? `+${o}` : o < 0 ? `−${-o}` : '0', String(o)));
+      os.value = imp.octaves[l.id] ?? 'auto';
+      os.addEventListener('change', () => { imp.octaves[l.id] = os.value; updateImportPreview(); });
+      oct.append(os);
+    }
+    tr.append(name, notes, range, lyr, role, oct);
     body.append(tr);
   }
 }
@@ -2031,11 +2043,16 @@ function planImport() {
   const fromBar = Math.max(0, Math.min(an.totalBars - 1, (+$('impFrom').value || 1) - 1));
   const from = fromBar * an.barTicks, to = Math.min(an.totalBars, fromBar + bars) * an.barTicks;
   const grid = +$('impGrid').value;
+  const gender = rack?.voice?.params.gender ?? state.synthSettings?.voice?.gender ?? 0;
   const lines = [];
+  imp.autoOct = {};
   for (const l of an.lines) {
     const role = imp.roles[l.id];
     if (!role) continue;
-    const tokens = MI.buildTokens(l, role, { from, to, grid, lyrics: an.lyrics });
+    imp.autoOct[l.id] = role === 'voice' ? MI.autoOctave(l, { from, to, gender }) : 0;
+    const set = imp.octaves[l.id] ?? 'auto';
+    const octave = set === 'auto' ? imp.autoOct[l.id] : +set;
+    const tokens = MI.buildTokens(l, role, { from, to, grid, lyrics: an.lyrics, octave });
     if (!tokens.some(t => t.kind === 'note' || (t.kind === 'drum' && t.drums.length))) continue;   // silent here
     lines.push({ line: l, role, tokens, segs: MI.foldRepeats(tokens, $('impFold').checked) });
   }
@@ -2049,6 +2066,11 @@ function updateImportPreview() {
   if (!imp) return;
   const plan = planImport();
   drawImportView(plan);
+  // show what Auto chose
+  for (const os of document.querySelectorAll('.impoct')) {
+    const a = imp.autoOct[os.dataset.line] ?? 0;
+    os.options[0].textContent = imp.roles[os.dataset.line] ? `Auto (${a > 0 ? '+' + a : a < 0 ? '−' + -a : '0'})` : 'Auto';
+  }
   const words = imp.an.lyrics.filter(s => s.tick >= plan.from && s.tick < plan.to);
   $('impLyrics').textContent = words.length ? words.map((s, i) => (s.inner ? '' : i ? ' ' : '') + s.text).join('').trim() : '';
   const loop = $('impLoop').checked;

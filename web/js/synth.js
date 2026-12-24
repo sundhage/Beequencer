@@ -1,7 +1,7 @@
 import { DrumKit } from './drums.js';
 import { FACTORY_PRESETS, RACK_PRESETS } from './presets.js';
 import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams, paramToCC,
-  VOICE_KEYS, VOICE_SOUND_KEYS, VOICE_ENGINE_IDS, normalizeVoiceParams, voiceParamForCC, specFromCC, specToCC, voiceParamCC } from './synth-params.js';
+  VOICE_KEYS, VOICE_SOUND_KEYS, VOICE_ENGINE_IDS, VOICE_JS_ONLY, normalizeVoiceParams, voiceParamForCC, specFromCC, specToCC, voiceParamCC } from './synth-params.js';
 import { syllableIds, syllableToPhonemes, syllableTiming } from './g2p.js';
 
 export { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS };
@@ -285,11 +285,12 @@ export class Voice {
     this._pendingOffs = [];      // note-offs waiting to see whether a note-on follows at the same time
     this._lead = new Map();      // note -> how early its note-on was sent (its note-off follows)
     this._syl = new Map();       // note -> its syllable's timing
+    this._sent = new Map();      // note -> the note sung (Octave moves it; its note-off follows)
     for (const k of VOICE_KEYS) this.setParam(k, this.params[k]);
   }
 
   setParam(name, value, t = 0) {
-    if (name === 'autoLead' || name === 'lead') { this.params[name] = typeof value === 'boolean' ? +value : value; return; } // timing: here only
+    if (VOICE_JS_ONLY.has(name)) { this.params[name] = typeof value === 'boolean' ? +value : value; return; } // used here only
     const id = VOICE_ENGINE_IDS[name];
     if (id === undefined) return;
     this.params[name] = typeof value === 'boolean' ? +value : value;
@@ -322,7 +323,9 @@ export class Voice {
   }
 
   _sendOff(note, t) {
-    this.rack._send(['m', Math.max(0, t), 0x80 | this.channel, note, 0]);
+    const sung = this._sent.get(note) ?? note;
+    this._sent.delete(note);
+    this.rack._send(['m', Math.max(0, t), 0x80 | this.channel, sung, 0]);
   }
 
   _flushOffs() {
@@ -343,10 +346,12 @@ export class Voice {
       const now = this.ctx.currentTime;
       const ts = Math.max(now, t - lead);
       if (off) this._sendOff(off.note, ts);
-      this.rack._send(['sn', ts, 0x90 | this.channel, d1, d2, syl.ids]);
+      const sung = Math.max(0, Math.min(127, d1 + 12 * Math.round(this.params.octave || 0)));
+      this._sent.set(d1, sung);
+      this.rack._send(['sn', ts, 0x90 | this.channel, sung, d2, syl.ids]);
       this._lead.set(d1, t - ts);
       this._syl.set(d1, syl);
-      this._display(t, s => { s.lastNote = d1; s.lastVelocity = d2; s.lastSyllable = syllable || ''; });
+      this._display(t, s => { s.lastNote = sung; s.lastVelocity = d2; s.lastSyllable = syllable || ''; });
     } else if (status === 0x80 || status === 0x90) {
       // wait for the rest of this batch: a note-on at the same time takes it along
       if (!this._pendingOffs.length) queueMicrotask(() => this._flushOffs());

@@ -283,8 +283,19 @@ export function melismaVowel(syl) {
   return '';
 }
 
+// The octave shift that puts a sung line in the middle of the voice's range:
+// a male voice is most at home around G3, a female one around G4 (gender 0..1).
+// Karaoke melodies are often an octave above where they're sung.
+export function autoOctave(line, { from, to, gender = 0 } = {}) {
+  const ns = line.notes.filter(n => n.tick >= from && n.tick < to).map(n => n.note).sort((a, b) => a - b);
+  if (!ns.length) return 0;
+  const median = ns[Math.floor(ns.length / 2)];
+  const center = 55 + 12 * Math.max(0, Math.min(1, gender));
+  return Math.max(-3, Math.min(3, Math.round((center - median) / 12)));
+}
+
 // tokens: { kind: 'note'|'hold'|'rest'|'drum', len, note, vel, gate, syl, drums }
-export function buildTokens(line, role, { from, to, grid = 240, lyrics = [] } = {}) {
+export function buildTokens(line, role, { from, to, grid = 240, lyrics = [], octave = 0 } = {}) {
   const q = t => Math.round(t / grid) * grid;
   const r = ROLES[role] || ROLES.synth1;
   const tokens = [];
@@ -346,7 +357,7 @@ export function buildTokens(line, role, { from, to, grid = 240, lyrics = [] } = 
     ps.forEach((p, k) => {
       const last = k === ps.length - 1;
       tokens.push(k === 0
-        ? { kind: 'note', len: p, note: n.note, vel: n.vel, gate: last ? (legato ? 100 : 85) : 100, syl }
+        ? { kind: 'note', len: p, note: Math.max(0, Math.min(127, n.note + 12 * octave)), vel: n.vel, gate: last ? (legato ? 100 : 85) : 100, syl }
         : { kind: 'hold', len: p, gate: last ? (legato ? 100 : 85) : 100 });
     });
     pos = n.on + noteLen;

@@ -242,6 +242,7 @@ export const VOICE_SECTIONS = [
     ['release', 'Release', 0.01, 3, 0, ms, 'log'],
     ['glide', 'Glide', 0, 0.5, 0.005, v => (v <= 0 ? 'off' : ms(v))],
     ['legato', 'Legato at 100% gate', 'check'],
+    ['octave', 'Octave', -2, 2, 1, v => (Math.round(v) === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}`)],
   ] },
   { title: 'Output', items: [
     ['level', 'Level', 0, 2, 0.01, pct],
@@ -262,10 +263,13 @@ export const VOICE_DEFAULTS = {
   autoLead: 1, lead: 0,
   // consonants (engine ids 18-22; CC 36-40)
   softCons: 1, hardTransient: 1, softTransient: 1, hiss: 0.55, consLength: 1,
+  octave: 0,   // JS side: the voice sings this many octaves up or down
 };
+// settings the main thread uses itself (not engine parameters, no CC)
+export const VOICE_JS_ONLY = new Set(['autoLead', 'lead', 'octave']);
 // engine ids (enum VoiceParam): the order of VOICE_DEFAULTS without the JS-only timing keys
 export const VOICE_ENGINE_IDS = Object.fromEntries(
-  Object.keys(VOICE_DEFAULTS).filter(k => k !== 'autoLead' && k !== 'lead').map((k, i) => [k, i]));
+  Object.keys(VOICE_DEFAULTS).filter(k => !VOICE_JS_ONLY.has(k)).map((k, i) => [k, i]));
 export const VOICE_KEYS = Object.keys(VOICE_DEFAULTS);           // engine ids, in order
 export const VOICE_SOUND_KEYS = VOICE_KEYS.filter(k => k !== 'maxVoices');
 const VOICE_SPEC = new Map(VOICE_SECTIONS.flatMap(s => s.items.map(i => [i[0], i])));
@@ -290,7 +294,7 @@ export function normalizeVoiceParams(v) {
 // Voice cells change the voice by sending CCs on channel 4, like drum cells:
 // CC 20 + the parameter's place among the sliders (robot↔human 20, male↔female 21...).
 const VOICE_CC_BASE = 20;
-const VOICE_CC_KEYS = VOICE_SOUND_KEYS.filter(k => typeof VOICE_SPEC.get(k)?.[2] === 'number' && k !== 'lead');
+const VOICE_CC_KEYS = VOICE_SOUND_KEYS.filter(k => typeof VOICE_SPEC.get(k)?.[2] === 'number' && !VOICE_JS_ONLY.has(k));
 export const voiceParamCC = key => {
   const i = VOICE_CC_KEYS.indexOf(key);
   return i < 0 ? -1 : VOICE_CC_BASE + i;

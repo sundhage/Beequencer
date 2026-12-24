@@ -231,6 +231,7 @@ consonants.
     least 12 ms, bursts are short decaying transients through the vowel's
     formants, voiced stops hum through their closure, and the noise of z, v and
     zh pulses with the vocal folds.
+  - **Octave** (−2 to +2) moves everything the voice sings.
   - Presets: Singer, Soprano, Choir, Robot, Kraftwerk, Speak & Spell, Whisper.
   - **Sing** card: type a line, and each key on its keyboard sings the next
     syllable.
@@ -256,6 +257,10 @@ bars of a song rather than all of it.
   belong to sings (Voice), the lowest line plays on Synth 2 (the bass) and the
   drum track on the drums. A line plays one note at a time: the top note of a
   chord, or the lowest for Synth 2.
+- **Octave:** **Auto** puts the sung line in the middle of the voice's range,
+  around G3 for a male voice and G4 for a female one (by the Voice tab's
+  male ↔ female). Karaoke melodies are often an octave above where they're sung.
+  Or pick −2 to +2 octaves for any line.
 - **Range:** an overview of the song shows the chosen bars; click it to move
   them, or set **From bar** and **Bars**. **Suggest chorus** picks the most
   repeated stretch of the melody (with its words), which is usually the chorus,
