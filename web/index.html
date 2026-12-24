@@ -41,6 +41,7 @@
     <button id="settings" title="Seed, playheads, merge and output">⚙ Settings</button>
     <span class="btngroup"><button id="clear" title="Start a new, empty pattern (keeps tempo and synth sounds; Ctrl+Z brings the old one back)">✨ New</button><button id="save" title="Save this creation as a file (Ctrl+S)">💾 Save</button>
     <button id="load" title="Open a JSON file saved earlier">📂 Load</button>
+    <button id="import" title="Import a melody from a MIDI or karaoke (.kar) file">♫ Import</button>
     <input id="loadFile" type="file" accept=".json,application/json" hidden>
     <button id="export" title="Export audio: a mix or stems as WAV">⤓ Export</button>
     <button id="share" title="Get a link to this creation">🔗 Share</button></span>
@@ -308,6 +309,42 @@
       <div class="row saverow">
         <button value="cancel" formnovalidate>Cancel</button>
         <button value="export" id="expGo" class="primary">Export</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="importDialog" class="beatdialog importdialog">
+    <form method="dialog" id="importForm">
+      <div class="beathead">
+        <h2>♫ Import a melody</h2>
+        <button value="cancel" class="x" title="Close (Esc)" formnovalidate>×</button>
+      </div>
+      <div id="impDrop" class="impdrop">
+        Drop a <b>.mid</b> or karaoke <b>.kar</b> file here, or <button type="button" id="impPick">choose a file…</button>
+        <input type="file" id="impFile" accept=".mid,.midi,.kar,.rmi,audio/midi,audio/x-midi" hidden>
+        <div class="hint small">A short piece works best: pick a few bars (the chorus is suggested), repeats become loops.</div>
+      </div>
+      <div id="impBody" hidden>
+        <p id="impInfo" class="impinfo"></p>
+        <table class="imptracks"><thead><tr><th>Track</th><th>Notes</th><th>Range</th><th>Lyrics</th><th>Becomes</th></tr></thead><tbody id="impTracks"></tbody></table>
+        <canvas id="impView" class="impview" width="800" height="120" title="Click to move the range"></canvas>
+        <div class="row imprange">
+          <label>From bar <input id="impFrom" type="number" min="1" value="1"></label>
+          <label>Bars <input id="impBars" type="number" min="1" max="64" value="8"></label>
+          <button type="button" id="impSuggest" title="The most repeated stretch of the melody">Suggest chorus</button>
+          <label>Grid <select id="impGrid"><option value="240">1/16</option><option value="480">1/8</option></select></label>
+        </div>
+        <p id="impLyrics" class="implyrics"></p>
+        <div class="row impopts">
+          <label class="check"><input type="checkbox" id="impFold" checked> Fold repeats into loops</label>
+          <label class="check"><input type="checkbox" id="impLoop" checked> Loop</label>
+          <label class="check"><input type="checkbox" id="impTempo" checked> Use the song's tempo <span id="impBpm" class="hint"></span></label>
+        </div>
+        <p id="impSummary" class="hint small"></p>
+      </div>
+      <div class="row saverow">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="import" id="impGo" class="primary" disabled>Import</button>
       </div>
     </form>
   </dialog>

@@ -624,3 +624,19 @@ body.playmode #learn { display: none !important; }
 .sylph { font-family: ui-monospace, monospace; font-size: 11px; opacity: 0.8; }
 .singcard .singline { width: 100%; box-sizing: border-box; margin: 2px 0 4px; font-style: italic; }
 .singcard .sylph { min-height: 1.3em; margin-bottom: 6px; overflow-wrap: anywhere; }
+
+/* ---- import a melody (MIDI / karaoke) ---- */
+.importdialog { width: min(860px, 96vw); }
+.impdrop { border: 2px dashed #4a3d2a; border-radius: 14px; padding: 18px; margin: 12px 0; text-align: center; }
+.impdrop.over { border-color: var(--honey); background: rgba(255, 200, 80, 0.06); }
+.impdrop .hint { margin-top: 6px; }
+.impinfo { margin: 6px 0 8px; }
+.imptracks { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
+.imptracks th { text-align: left; font-weight: 600; color: var(--muted, #a89a80); padding: 2px 6px; }
+.imptracks td { padding: 3px 6px; border-top: 1px solid #2e261b; }
+.imptracks select { min-width: 120px; }
+.imptracks .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.impview { width: 100%; height: 120px; background: #15110c; border-radius: 10px; cursor: pointer; display: block; }
+.imprange, .impopts { gap: 14px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.imprange input[type=number] { width: 64px; }
+.implyrics { font-style: italic; color: #c9ffa8; min-height: 1.2em; margin: 6px 0; overflow-wrap: anywhere; font-size: 13px; }

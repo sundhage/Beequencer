@@ -244,6 +244,41 @@ consonants.
 - Export: the voice is its own stem (**Voice**). In show mode it gets a green
   aurora curtain of its own.
 
+## Import a melody (MIDI / karaoke)
+
+**♫ Import** turns a stretch of a MIDI file (`.mid`) or karaoke file (`.kar`)
+into cells. Beequencer is at its best with short loops, so you import a few
+bars of a song rather than all of it.
+
+- **Tracks:** every track (per MIDI channel) is listed with its notes, range
+  and whether it carries the lyrics. Choose what each becomes: **Voice (4)**,
+  **Synth 1–3** or **Drums (10)**, or nothing. By default the line the lyrics
+  belong to sings (Voice), the lowest line plays on Synth 2 (the bass) and the
+  drum track on the drums. A line plays one note at a time: the top note of a
+  chord, or the lowest for Synth 2.
+- **Range:** an overview of the song shows the chosen bars; click it to move
+  them, or set **From bar** and **Bars**. **Suggest chorus** picks the most
+  repeated stretch of the melody (with its words), which is usually the chorus,
+  and that is where the dialog starts. The words of the range are shown below.
+- **Lyrics** come from lyric events (`hel-` `lo` style) or karaoke text events
+  (`/Jin` `gle ` `bells` style), one syllable per note. Notes between syllables
+  (a melisma) carry the previous syllable's vowel (`bee` `ee` `ee`).
+- **Steps:** notes are quantized to the grid (1/16 or 1/8). Each note becomes a
+  cell of its length; long notes continue in **hold** cells, gaps become
+  **rests**, and a note that lasts until the next one plays legato (gate 100%).
+- **Fold repeats into loops:** a phrase that repeats in a row (A A A B) becomes
+  one loop: a two-column "tower" above the row whose last cell goes back to its
+  first cell r−1 times, then on (a cycle cell with repeat counts). A drum or bass
+  figure repeated through the whole range becomes a single small loop. Up to 32
+  cells per phrase.
+- **Loop:** the line bends back on itself (a hairpin: out along one row, back
+  along the next), so its last cell leads to the start and the stretch loops.
+  Without it, the line plays once and stops.
+- **Use the song's tempo** sets the BPM from the file.
+
+The new cells go below whatever is on the grid, one band per line, and the
+import can be undone (Ctrl+Z).
+
 ## Exits
 
 When a cell has several exits, its exit mode decides what happens:
@@ -551,6 +586,7 @@ synth/include/hexseq/dspmath.h   small math library (the wasm build has no libm)
 synth/src/dsp.cpp                sound engine implementation
 synth/include/hexseq/voice.h     the singing voice (formant synthesis), synth/src/voice.cpp
 web/js/g2p.js                    English syllables -> phonemes for the voice
+web/js/midi-import.js            MIDI/karaoke files -> cells (lyrics, repeats folded into loops)
 synth/src/dsp_wasm.cpp           flat C API exported to WebAssembly (web/js/dsp-worklet.js hosts it)
 tests/dsp_tests.cpp              native tests for the sound engine
 web/                             the app (index.html), JS, CSS, images, wasm

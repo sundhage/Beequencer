@@ -2,6 +2,7 @@ import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
 import { simulate, renderExport, encodeWav, makeZip, fmtDuration, ticksToSec, MAX_MINUTES } from './export.js';
 import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, VOICE_CHANNEL, VOICE_MAX_LEAD, prefetchSoundEngine } from './synth.js';
 import { syllableToPhonemes, cleanSyllable } from './g2p.js';
+import * as MI from './midi-import.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
 import { voiceForNote } from './drums.js';
 import { DRUM_IDS, DRUM_NAMES, DRUM_PARAM_LIST, DRUM_DEFAULTS, drumParamForCC, drumParamCC, specFromCC, specToCC,
@@ -1761,6 +1762,7 @@ function bindPanel() {
     downloadPattern(name);
   });
   $('load').addEventListener('click', () => $('loadFile').click());
+  setupImport();
   $('loadFile').addEventListener('change', async () => {
     const f = $('loadFile').files[0];
     if (!f) return;
@@ -1929,6 +1931,211 @@ function downloadBlob(fileName, blob) {
 
 let exporting = false;
 let exportSim = null; // the length check for the dialog
+
+// ---------------------------------------------------------------------------
+// Import a melody from a MIDI / karaoke file (see midi-import.js)
+
+const IMPORT_COLORS = { voice: VOICE_COLOR, synth1: EDGE_COLORS[0], synth2: EDGE_COLORS[1], synth3: EDGE_COLORS[2], drums: DRUM_COLOR };
+let imp = null;   // { an, roles: { lineId: role } }
+
+function setupImport() {
+  const drop = $('impDrop');
+  $('import').addEventListener('click', () => {
+    if (!imp) { $('impBody').hidden = true; $('impGo').disabled = true; }
+    $('importDialog').showModal();
+  });
+  $('impPick').addEventListener('click', () => $('impFile').click());
+  $('impFile').addEventListener('change', () => { const f = $('impFile').files[0]; if (f) loadImportFile(f); $('impFile').value = ''; });
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) loadImportFile(f); });
+  for (const id of ['impFrom', 'impBars', 'impGrid', 'impFold', 'impLoop']) $(id).addEventListener('input', updateImportPreview);
+  $('impSuggest').addEventListener('click', () => { suggestImportRange(); updateImportPreview(); });
+  $('impView').addEventListener('click', e => {
+    if (!imp) return;
+    const r = $('impView').getBoundingClientRect();
+    const bar = Math.floor((e.clientX - r.left) / r.width * imp.an.totalBars);
+    const bars = Math.max(1, +$('impBars').value || 8);
+    $('impFrom').value = Math.max(1, Math.min(imp.an.totalBars - bars + 1, bar - Math.floor(bars / 2) + 1));
+    updateImportPreview();
+  });
+  $('importDialog').addEventListener('close', () => { if ($('importDialog').returnValue === 'import') runImport(); });
+}
+
+async function loadImportFile(file) {
+  try {
+    const midi = MI.parseMidi(await file.arrayBuffer());
+    const an = MI.analyzeMidi(midi);
+    if (!an.lines.length) throw new Error('no notes in it');
+    an.fileName = file.name.replace(/\.(mid|midi|kar|rmi)$/i, '');
+    imp = { an, roles: { ...an.roles } };
+    $('impInfo').innerHTML = '';
+    const b = document.createElement('b'); b.textContent = an.title || an.fileName;
+    $('impInfo').append(b, ` · ${an.totalBars} bars · ${an.tempoAt(0)} BPM · ${an.timeSig.num}/${an.timeSig.den}` +
+      (an.lyrics.length ? ` · ${an.lyrics.length} syllables of lyrics` : ' · no lyrics'));
+    renderImportTracks();
+    suggestImportRange();
+    $('impBody').hidden = false;
+    updateImportPreview();
+  } catch (err) {
+    imp = null;
+    $('impBody').hidden = true;
+    $('impGo').disabled = true;
+    setStatus(`Couldn't read ${file.name}: ${err.message}`);
+    alert(`Couldn't read ${file.name}: ${err.message}`);
+  }
+}
+
+function renderImportTracks() {
+  const body = $('impTracks');
+  body.replaceChildren();
+  const noteName = n => `${NOTE_NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
+  for (const l of imp.an.lines) {
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    const sw = document.createElement('span'); sw.className = 'swatch';
+    sw.style.background = IMPORT_COLORS[imp.roles[l.id]] || 'transparent';
+    name.append(sw, l.name + (l.instrument && l.instrument !== l.name ? ` (${l.instrument})` : ''));
+    const notes = document.createElement('td'); notes.textContent = l.notes.length;
+    const range = document.createElement('td'); range.textContent = l.isDrums ? '–' : `${noteName(l.lo)}–${noteName(l.hi)}`;
+    const lyr = document.createElement('td'); lyr.textContent = l.id === imp.an.melodyId ? '♪ yes' : '';
+    const sel = document.createElement('select');
+    sel.add(new Option('—', ''));
+    for (const [id, r] of Object.entries(MI.ROLES)) if ((id === 'drums') === l.isDrums) sel.add(new Option(r.label, id));
+    sel.value = imp.roles[l.id] || '';
+    sel.addEventListener('change', () => {
+      // a channel takes one line: give it up elsewhere
+      for (const k of Object.keys(imp.roles)) if (imp.roles[k] === sel.value && k !== l.id) delete imp.roles[k];
+      if (sel.value) imp.roles[l.id] = sel.value; else delete imp.roles[l.id];
+      renderImportTracks();
+      updateImportPreview();
+    });
+    const role = document.createElement('td'); role.append(sel);
+    tr.append(name, notes, range, lyr, role);
+    body.append(tr);
+  }
+}
+
+function suggestImportRange() {
+  if (!imp) return;
+  const an = imp.an;
+  const bars = Math.max(1, Math.min(64, +$('impBars').value || 8));
+  const lead = Object.keys(imp.roles).find(id => imp.roles[id] === 'voice') || Object.keys(imp.roles).find(id => imp.roles[id] !== 'drums') || an.lines[0].id;
+  $('impFrom').value = MI.suggestRange(an, lead, bars, +$('impGrid').value) + 1;
+}
+
+// what the import would make: per line its steps, loops and cells
+function planImport() {
+  const an = imp.an;
+  const bars = Math.max(1, Math.min(64, +$('impBars').value || 8));
+  const fromBar = Math.max(0, Math.min(an.totalBars - 1, (+$('impFrom').value || 1) - 1));
+  const from = fromBar * an.barTicks, to = Math.min(an.totalBars, fromBar + bars) * an.barTicks;
+  const grid = +$('impGrid').value;
+  const lines = [];
+  for (const l of an.lines) {
+    const role = imp.roles[l.id];
+    if (!role) continue;
+    const tokens = MI.buildTokens(l, role, { from, to, grid, lyrics: an.lyrics });
+    if (!tokens.some(t => t.kind === 'note' || (t.kind === 'drum' && t.drums.length))) continue;   // silent here
+    lines.push({ line: l, role, tokens, segs: MI.foldRepeats(tokens, $('impFold').checked) });
+  }
+  // the channel order of the bands: voice, synths, drums
+  const order = ['voice', 'synth1', 'synth3', 'synth2', 'drums'];
+  lines.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+  return { lines, from, to, fromBar, bars };
+}
+
+function updateImportPreview() {
+  if (!imp) return;
+  const plan = planImport();
+  drawImportView(plan);
+  const words = imp.an.lyrics.filter(s => s.tick >= plan.from && s.tick < plan.to);
+  $('impLyrics').textContent = words.length ? words.map((s, i) => (s.inner ? '' : i ? ' ' : '') + s.text).join('').trim() : '';
+  const loop = $('impLoop').checked;
+  const parts = plan.lines.map(p => {
+    const lay = MI.layoutLine(p.segs, { loop });
+    const loops = p.segs.filter(s => s.block).length;
+    return `${MI.ROLES[p.role].label}: ${p.tokens.length} steps → ${lay.nodes.length} cells` + (loops ? ` (${loops} loop${loops > 1 ? 's' : ''})` : '') +
+      (lay.nodes.length > 96 ? ' – long, try fewer bars' : '');
+  });
+  $('impSummary').textContent = parts.length ? parts.join(' · ') : 'Nothing to import here: choose what the tracks become, or another range.';
+  $('impBpm').textContent = `(${imp.an.tempoAt(plan.from)} BPM)`;
+  $('impGo').disabled = !plan.lines.length;
+}
+
+function drawImportView(plan) {
+  const cv = $('impView'), g = cv.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth || 800, Hh = cv.clientHeight || 120;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, Hh);
+  const an = imp.an, total = an.totalBars * an.barTicks;
+  const x = t => (t / total) * W;
+  // the chosen range
+  g.fillStyle = 'rgba(255, 200, 80, 0.13)';
+  g.fillRect(x(plan.from), 0, x(plan.to) - x(plan.from), Hh);
+  g.strokeStyle = 'rgba(255, 200, 80, 0.7)'; g.lineWidth = 1.5;
+  g.strokeRect(x(plan.from) + 0.5, 0.5, x(plan.to) - x(plan.from) - 1, Hh - 1);
+  // bar lines and numbers
+  g.font = '10px system-ui, sans-serif'; g.fillStyle = '#7d6f58';
+  const every = an.totalBars > 64 ? 8 : 4;
+  for (let b = 0; b < an.totalBars; b += every) {
+    g.fillRect(x(b * an.barTicks), 0, 1, Hh);
+    g.fillText(String(b + 1), x(b * an.barTicks) + 3, Hh - 4);
+  }
+  // the notes of every line that becomes something
+  const used = an.lines.filter(l => imp.roles[l.id]);
+  const pitched = used.filter(l => !l.isDrums);
+  const lo = Math.min(...pitched.map(l => l.lo), 127), hi = Math.max(...pitched.map(l => l.hi), 0);
+  const top = 6, bot = Hh - (used.some(l => l.isDrums) ? 26 : 14);
+  const y = n => (hi === lo ? (top + bot) / 2 : bot - ((n - lo) / (hi - lo)) * (bot - top));
+  for (const l of used) {
+    g.fillStyle = IMPORT_COLORS[imp.roles[l.id]];
+    for (const n of l.notes) {
+      if (l.isDrums) g.fillRect(x(n.tick), Hh - 22, 1.5, 6);
+      else g.fillRect(x(n.tick), y(n.note) - 1.5, Math.max(1.5, x(n.end) - x(n.tick)), 3);
+    }
+  }
+}
+
+function runImport() {
+  if (!imp) return;
+  const plan = planImport();
+  if (!plan.lines.length) return;
+  // below everything there is, left edges at the leftmost cell
+  const cells = [...state.cells.values()];
+  const below = cells.length ? Math.max(...cells.map(c => c.r)) : null;
+  const left = cells.length ? Math.round(Math.min(...cells.map(c => c.q + c.r / 2))) : 0;
+  const placed = MI.layoutLines(plan.lines.map(p => ({ segs: p.segs, role: p.role })), { loop: $('impLoop').checked, below, left });
+  const starts = [];
+  let count = 0, notLooped = 0;
+  for (const line of placed) {
+    const ch = MI.ROLES[line.role].channel;
+    if ($('impLoop').checked && !line.looped) notLooped++;
+    line.nodes.forEach((n, i) => {
+      const c = newCell(n.q, n.r);
+      const t = n.tok;
+      Object.assign(c, { channel: ch, mode: 'cycle', start: i === 0, dur: t.len, durMode: 'note', scale: 'major', root: 60 });
+      if (t.kind === 'note') Object.assign(c, { pitch: 'abs', note: t.note, vel: t.vel || 100, gate: t.gate ?? 85, syl: cleanSyllable(t.syl || '') });
+      else if (t.kind === 'hold') Object.assign(c, { hold: true, gate: t.gate ?? 100 });
+      else if (t.kind === 'rest') c.rest = true;
+      else if (t.kind === 'drum') Object.assign(c, { drums: t.drums || [], vel: t.vel || 100 });
+      for (const l of n.links) { c.exits[l.dir] = true; c.repeats[l.dir] = Math.min(99, l.reps); }
+      c.order = n.links.map(l => l.dir);
+      state.cells.set(key(c.q, c.r), c);
+      if (i === 0) starts.push(key(c.q, c.r));
+      count++;
+    });
+  }
+  if ($('impTempo').checked) setTempo(imp.an.tempoAt(plan.from));
+  if (!state.title) state.title = imp.an.title || imp.an.fileName;
+  state.selection = new Set(starts);
+  commit();
+  fitView();
+  setStatus(`Imported ${plan.lines.length} line${plan.lines.length > 1 ? 's' : ''} (bars ${plan.fromBar + 1}–${plan.fromBar + plan.bars}): ${count} cells` +
+    (notLooped ? ` · ${notLooped} couldn't be looped` : ''));
+}
 
 async function openExportDialog() {
   if (exporting) { $('exportDialog').showModal(); return; }
