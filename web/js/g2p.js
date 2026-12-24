@@ -3,9 +3,14 @@
 // Each vocal cell holds one syllable ("hel", "lo", "world"). It is turned into
 // ARPAbet phonemes by, in order:
 //   1. phonemes written out in brackets: "[HH AH L OW]"
-//   2. a small dictionary of common song words (the, you, love, night...)
-//   3. English spelling rules (magic e, vowel teams, r-coloured vowels, c/g
+//   2. singing sounds (ooh, la, mm, shh...)
+//   3. the CMU Pronouncing Dictionary (~125,000 words, contractions too: i'm,
+//      don't), loaded in the background (web/dict/cmudict.txt)
+//   4. a small dictionary of common song words, for before it has loaded
+//   5. English spelling rules (magic e, vowel teams, r-coloured vowels, c/g
 //      softening, silent letters, s -> z after voiced sounds...)
+// splitWord() divides a whole word's pronunciation over its syllables (used
+// when importing lyrics, which say which syllables make a word).
 // A syllable that starts with "-" is the inside of a word ("ba" "-by"): a
 // final y then sings "ee" rather than "eye".
 // The ids match enum Phoneme in synth/include/hexseq/voice.h.
@@ -175,6 +180,82 @@ function spell(word, inner) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// The CMU Pronouncing Dictionary: one line per word, one character per phoneme
+
+let CMU = null;                 // Map word -> phoneme names
+let dictVer = 0;
+let loading = null;
+export const dictionaryVersion = () => dictVer;      // changes when the dictionary arrives
+export const hasDictionary = () => !!CMU;
+
+export function setDictionaryText(text) {
+  if (text.includes('\r')) text = text.replace(/\r/g, '');   // a Windows checkout may have CRLF line ends
+  const nl = text.indexOf('\n');
+  const header = text.slice(0, nl);
+  const names = header.slice(header.indexOf(': ') + 2).split(',');
+  const CODE = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN';
+  const map = new Map();
+  let i = nl + 1;
+  while (i < text.length) {
+    const sp = text.indexOf(' ', i);
+    let end = text.indexOf('\n', sp);
+    if (sp < 0) break;
+    if (end < 0) end = text.length;
+    const codes = text.slice(sp + 1, end);
+    const ph = new Array(codes.length);
+    for (let k = 0; k < codes.length; k++) ph[k] = names[CODE.indexOf(codes[k])];
+    map.set(text.slice(i, sp), ph);
+    i = end + 1;
+  }
+  CMU = map;
+  dictVer++;
+}
+
+// Loads the dictionary once (call it early; everything works without it meanwhile)
+export function loadDictionary(url = new URL('../dict/cmudict.txt', import.meta.url)) {
+  if (!loading) {
+    loading = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(setDictionaryText)
+      .catch(err => { loading = null; console.warn('pronouncing dictionary not loaded:', err.message); });
+  }
+  return loading;
+}
+
+const normWord = t => String(t ?? '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z']/g, '').replace(/^'+|'+$/g, m => (m && t.startsWith("'") ? m : ''));
+const cmuLookup = w => CMU?.get(w) || CMU?.get(w.replace(/'/g, '')) || null;
+
+// sounds that are singing, not words: our own spellings first
+const SINGING = new Set(['mm', 'mmm', 'hmm', 'hm', 'shh', 'sh', 'ss', 'zz', 'bzz', 'ooh', 'oo', 'aah', 'aa', 'ah', 'oh', 'uh', 'eh',
+  'doo', 'dum', 'woo', 'whoa', 'la', 'na', 'da', 'ba', 'pa', 'ma', 'ta', 'ya', 'fa', 'ha', 'ho', 'hey', 'hi', 'dee', 'lee', 'wow', 'yeah', 'beequencer']);
+
+// A whole word's phonemes over n syllables (or null): consonants between two
+// vowels go to the next syllable, except the first of two or more (kept as a
+// coda), and common clusters (pl, tr, st...) stay together.
+const ONSETS = new Set(['P R', 'P L', 'T R', 'K R', 'K L', 'B R', 'B L', 'G R', 'G L', 'D R', 'F R', 'F L', 'TH R', 'S T', 'S P', 'S K', 'S L', 'S M', 'S N', 'S W', 'K W', 'T W', 'SH R']);
+export function splitWord(word, n) {
+  const ph = cmuLookup(normWord(word)) || (n > 1 ? spell(normWord(word).replace(/'/g, ''), false) : null);
+  if (!ph || !n) return null;
+  const nuclei = ph.map((p, i) => (VOWELS.has(p) ? i : -1)).filter(i => i >= 0);
+  if (nuclei.length !== n) return null;
+  const parts = [];
+  let start = 0;
+  for (let s = 0; s < n - 1; s++) {
+    const a = nuclei[s], b = nuclei[s + 1];
+    const cons = ph.slice(a + 1, b);
+    let take = cons.length <= 1 ? cons.length : 1;          // consonants that start the next syllable
+    if (cons.length >= 2 && ONSETS.has(cons.slice(-2).join(' '))) take = 2;
+    const cut = b - take;
+    parts.push(ph.slice(start, cut));
+    start = cut;
+  }
+  parts.push(ph.slice(start));
+  // a word-final s is sung unvoiced, as in syllableToPhonemes
+  const last = parts[parts.length - 1], w = normWord(word);
+  if (last[last.length - 1] === 'Z' && w.endsWith('s') && !KEEP_Z.has(w)) last[last.length - 1] = 'S';
+  return parts;
+}
+
 // short words that keep their z
 const KEEP_Z = new Set(['is', 'his', 'as', 'has', 'was', 'does', 'goes', 'says', 'these', 'those', 'whose', 'lose', 'rose', 'nose', 'close', 'choose']);
 
@@ -188,7 +269,10 @@ export function syllableToPhonemes(text) {
   const word = raw.toLowerCase().replace(/[’']/g, '').replace(/[^a-z]/g, '');
   if (!word) return [];
   let ph;
-  if (!inner && DICT[word]) ph = DICT[word].split(' ');
+  const cmu = inner ? null : cmuLookup(normWord(raw));
+  if (!inner && SINGING.has(word) && DICT[word]) ph = DICT[word].split(' ');
+  else if (cmu) ph = [...cmu];
+  else if (!inner && DICT[word]) ph = DICT[word].split(' ');
   else ph = spell(word, inner);
   ph = ph.filter(Boolean);
   // a word-final s is sung unvoiced (stars, dreams, bees), so it follows the hard

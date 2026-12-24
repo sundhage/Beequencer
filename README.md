@@ -196,12 +196,19 @@ consonants.
   the next cell along the path is selected, so `hel` ⏎ `lo` ⏎ `world` ⏎ fills a
   chain. **Shift+Enter** goes back. The grid shows each cell's syllable, with
   its pitch and length below.
-- **Spelling:** English, as it sounds: `hel`, `lo`, `world`, `shine`, `night`.
-  Common song words are in a small dictionary (`the`, `you`, `love`, `heart`,
-  `one`…), everything else goes through spelling rules (magic e, vowel teams,
-  soft c and g, silent letters). The field shows the phonemes it will sing. A
-  syllable inside a word can start with `-` (`ba` `-by`: the y says "ee").
+- **Spelling:** English. Words are looked up in the **CMU Pronouncing
+  Dictionary** (about 125,000 words, contractions too: `i'm`, `don't`,
+  `you're`), which loads in the background a few seconds after the page
+  (`web/dict/cmudict.txt`, BSD licence in `web/dict/LICENSE-cmudict.txt`).
+  Syllables that aren't words (`hel`, `mor`) and words it doesn't know go
+  through spelling rules (magic e, vowel teams, soft c and g, silent letters).
+  A whole word in one cell (`morning`) is pronounced right, its later vowels
+  sung briefly at the end of the note. Singing sounds (`ooh`, `la`, `mm`,
+  `shh`) have their own spellings. The field shows the phonemes it will sing.
+  A syllable inside a word can start with `-` (`ba` `-by`: the y says "ee").
   For full control, write the phonemes in brackets: `[HH AH L OW]` (ARPAbet).
+  A word-final s is sung unvoiced (stars, dreams), so it follows the hard
+  consonants; write z for a buzz.
 - **The sound** (Voice tab): a formant synthesizer in C++ (`synth/src/voice.cpp`),
   in the spirit of Klatt's: a glottal pulse through five formant resonators,
   filtered noise for s, sh and f, bursts for p, t and k, a nasal resonance for m,
@@ -266,7 +273,10 @@ bars of a song rather than all of it.
   repeated stretch of the melody (with its words), which is usually the chorus,
   and that is where the dialog starts. The words of the range are shown below.
 - **Lyrics** come from lyric events (`hel-` `lo` style) or karaoke text events
-  (`/Jin` `gle ` `bells` style), one syllable per note. Notes between syllables
+  (`/Jin` `gle ` `bells` style), one syllable per note. A word sung over several
+  notes gets the dictionary's pronunciation of the whole word, divided over its
+  syllables (`mor` + `ning` sing [M AO R] [N IH NG], not two guesses); the
+  cell shows the syllable and keeps the pronunciation until you retype it. Notes between syllables
   (a melisma) carry the previous syllable's vowel (`bee` `ee` `ee`).
 - **Steps:** notes are quantized to the grid (1/16 or 1/8). Each note becomes a
   cell of its length; long notes continue in **hold** cells, gaps become

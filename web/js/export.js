@@ -99,7 +99,7 @@ export async function renderExport(opts) {
     : [{ name: 'Mix', channels: null, limiter: true }];
   // the voice sings consonants before the beat: leave room for the first ones
   const start = sim.channels.includes(3) ? VOICE_START : START;
-  const syl = new Map([...cells].map(c => [`${c.q},${c.r}`, c.syl || '']));
+  const syl = new Map([...cells].map(c => [`${c.q},${c.r}`, c.ph ? `[${c.ph}]` : c.syl || '']));
   const syllableAt = (q, r) => syl.get(`${q},${r}`);
   const out = [];
   for (const [i, job] of jobs.entries()) {

@@ -13,7 +13,7 @@
 //
 // Pure functions, no DOM: the dialog in sequencer.js uses them.
 
-import { syllableToPhonemes } from './g2p.js';
+import { syllableToPhonemes, splitWord } from './g2p.js';
 
 export const PPQ = 960;                      // the engine's ticks per quarter note
 const PIECES = [3840, 1920, 1440, 960, 720, 480, 240, 120];   // cell lengths a step is split into
@@ -329,8 +329,23 @@ export function buildTokens(line, role, { from, to, grid = 240, lyrics = [], oct
     const g = groups.get(on);
     return r.pick === 'low' ? g.reduce((a, b) => (b.note < a.note ? b : a)) : g.reduce((a, b) => (b.note > a.note ? b : a));
   });
+  // a word sung over several notes: its whole pronunciation, divided over its
+  // syllables (the dictionary knows "mor-ning" better than "mor" and "ning")
+  const phOf = new Map();
+  if (role === 'voice') {
+    for (let i = 0; i < lyrics.length; i++) {
+      if (lyrics[i].inner) continue;
+      let j = i + 1;
+      while (j < lyrics.length && lyrics[j].inner) j++;
+      if (j - i > 1 && lyrics[i].tick < to && lyrics[j - 1].tick >= from - PPQ) {
+        const parts = splitWord(lyrics.slice(i, j).map(s => s.text).join(''), j - i);
+        if (parts) for (let k = 0; k < parts.length; k++) phOf.set(lyrics[i + k], parts[k].join(' '));
+      }
+      i = j - 1;
+    }
+  }
   // syllables onto notes (the nearest onset within a quarter of a beat)
-  const sylAt = new Map();
+  const sylAt = new Map(), phAt = new Map();
   if (role === 'voice' && lyrics.length) {
     const tol = Math.max(grid / 2, PPQ / 8);
     const used = new Set();
@@ -338,26 +353,30 @@ export function buildTokens(line, role, { from, to, grid = 240, lyrics = [], oct
       if (s.tick < from - tol || s.tick >= to) continue;
       let bestI = -1, bestD = Infinity;
       mono.forEach((n, i) => { const d = Math.abs(n.tick - s.tick); if (!used.has(i) && d <= tol && d < bestD) { bestD = d; bestI = i; } });
-      if (bestI >= 0) { used.add(bestI); sylAt.set(bestI, s.inner && /y$/i.test(s.text) ? `-${s.text}` : s.text); }
+      if (bestI >= 0) {
+        used.add(bestI);
+        sylAt.set(bestI, s.inner && /y$/i.test(s.text) ? `-${s.text}` : s.text);
+        if (phOf.has(s)) phAt.set(bestI, phOf.get(s));
+      }
     }
   }
-  let lastSyl = '';
+  let lastSyl = '', lastPh = '';
   mono.forEach((n, i) => {
     if (n.on > pos) rest(n.on - pos);
     const next = i + 1 < mono.length ? mono[i + 1].on : to;
     const end = Math.min(n.off, next);
     const legato = end >= next - grid / 2;
     const noteLen = legato ? next - n.on : end - n.on;
-    let syl = '';
+    let syl = '', ph = '';
     if (role === 'voice') {
-      if (sylAt.has(i)) { syl = sylAt.get(i); lastSyl = syl; }
-      else if (lyrics.length && lastSyl) syl = melismaVowel(lastSyl);   // a melisma: carry the vowel
+      if (sylAt.has(i)) { syl = sylAt.get(i); ph = phAt.get(i) || ''; lastSyl = syl; lastPh = ph; }
+      else if (lyrics.length && lastSyl) syl = melismaVowel(lastPh ? `[${lastPh}]` : lastSyl);   // a melisma: carry the vowel
     }
     const ps = pieces(noteLen);
     ps.forEach((p, k) => {
       const last = k === ps.length - 1;
       tokens.push(k === 0
-        ? { kind: 'note', len: p, note: Math.max(0, Math.min(127, n.note + 12 * octave)), vel: n.vel, gate: last ? (legato ? 100 : 85) : 100, syl }
+        ? { kind: 'note', len: p, note: Math.max(0, Math.min(127, n.note + 12 * octave)), vel: n.vel, gate: last ? (legato ? 100 : 85) : 100, syl, ph }
         : { kind: 'hold', len: p, gate: last ? (legato ? 100 : 85) : 100 });
     });
     pos = n.on + noteLen;
@@ -369,7 +388,7 @@ export function buildTokens(line, role, { from, to, grid = 240, lyrics = [], oct
 // ---------------------------------------------------------------------------
 // Repeated phrases become loops: [{ plain: token } | { block: [tokens], reps }]
 
-const tokenKey = t => [t.kind, t.len, t.note ?? '', t.vel ?? '', t.gate ?? '', t.syl ?? '', (t.drums || []).join('+')].join('|');
+const tokenKey = t => [t.kind, t.len, t.note ?? '', t.vel ?? '', t.gate ?? '', t.syl ?? '', t.ph ?? '', (t.drums || []).join('+')].join('|');
 
 export function foldRepeats(tokens, enabled = true) {
   if (!enabled) return tokens.map(t => ({ plain: t }));

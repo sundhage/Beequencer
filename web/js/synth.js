@@ -2,7 +2,7 @@ import { DrumKit } from './drums.js';
 import { FACTORY_PRESETS, RACK_PRESETS } from './presets.js';
 import { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS, ccToParam, isMappable, normalizeKitParams, paramToCC,
   VOICE_KEYS, VOICE_SOUND_KEYS, VOICE_ENGINE_IDS, VOICE_JS_ONLY, normalizeVoiceParams, voiceParamForCC, specFromCC, specToCC, voiceParamCC } from './synth-params.js';
-import { syllableIds, syllableToPhonemes, syllableTiming } from './g2p.js';
+import { syllableIds, syllableToPhonemes, syllableTiming, dictionaryVersion } from './g2p.js';
 
 export { WAVES, FILTER_TYPES, LFO_SHAPES, DELAY_DIVS };
 
@@ -304,6 +304,7 @@ export class Voice {
   soundParams() { return Object.fromEntries(VOICE_SOUND_KEYS.map(k => [k, this.params[k]])); }
 
   sylOf(syllable) {
+    if (this._dictVer !== dictionaryVersion()) { this._ids.clear(); this._dictVer = dictionaryVersion(); }  // the dictionary arrived
     const key = syllable || '';
     let v = this._ids.get(key);
     if (!v) {

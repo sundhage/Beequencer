@@ -1,7 +1,7 @@
 import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
 import { simulate, renderExport, encodeWav, makeZip, fmtDuration, ticksToSec, MAX_MINUTES } from './export.js';
 import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, VOICE_CHANNEL, VOICE_MAX_LEAD, prefetchSoundEngine } from './synth.js';
-import { syllableToPhonemes, cleanSyllable } from './g2p.js';
+import { syllableToPhonemes, cleanSyllable, loadDictionary } from './g2p.js';
 import * as MI from './midi-import.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
 import { voiceForNote } from './drums.js';
@@ -67,6 +67,9 @@ const keyLabel = c => `${NOTE_NAMES[c.root % 12]}${c.start ? Math.floor(c.root /
 // static ones, a dot for rests.
 const pitchLabel = c => (c.hold ? '⌒' : c.rest ? '·' : c.pitch === 'abs' ? noteName(c.note) : fmtStep(c.step));
 const sylLabel = t => (t.length > 9 ? `${t.slice(0, 8)}…` : t);
+// what a voice cell sings: its syllable, or the pronunciation an import gave it
+// (a word's part, e.g. "mor" of "morning": [M AO R])
+const sungText = c => (c?.ph ? `[${c.ph}]` : c?.syl);
 
 // The note a cell would play on its own, for previews. Relative cells depend on
 // the path that leads to them, so only start cells and static notes have one.
@@ -147,6 +150,7 @@ function newCell(q, r, tmpl) {
     params: [],
     drums: [],                    // drum cell: drums hit by playheads on channel 10 (see DRUM_IDS)
     syl: '',                      // the syllable the voice (channel 4) sings here ('' = "ah")
+    ph: '',                       // its pronunciation from an import (a word's part, ARPAbet), '' = from syl
   };
 }
 
@@ -1295,7 +1299,7 @@ function renderPanel() {
   $('pitchLegend').textContent = drum ? 'Drums' : isVoiceCell(c) ? 'Pitch & syllable' : 'Pitch';
   $('sylRow').hidden = drum || !isVoiceCell(c);
   if (document.activeElement !== $('fSyl')) $('fSyl').value = c.syl || '';
-  showSylPhonemes(c.syl);
+  showSylPhonemes(c.syl, c.ph);
   $('pitchOnly').hidden = drum;
   $('drumPick').hidden = !drum;
   $('gateRow').hidden = drum;
@@ -1452,8 +1456,8 @@ function renderCycleList(c) {
 
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
 
-function showSylPhonemes(text) {
-  const ph = syllableToPhonemes(text);
+function showSylPhonemes(text, given) {
+  const ph = given ? given.split(' ') : syllableToPhonemes(text);
   $('fSylPh').textContent = text ? (ph.length ? ph.join(' ').toLowerCase() : '?') : '';
   $('fSylPh').title = 'How the voice will pronounce it (ARPAbet phonemes)';
 }
@@ -1692,6 +1696,7 @@ function bindPanel() {
   // the syllable: the grid follows while typing; Enter keeps it and goes on to the next cell
   $('fSyl').addEventListener('input', withCell(c => {
     c.syl = cleanSyllable($('fSyl').value);
+    c.ph = '';                                  // typed by hand: pronounced from the text
     showSylPhonemes(c.syl);
     if (!batching) renderGrid();
   }));
@@ -1701,6 +1706,7 @@ function bindPanel() {
     const c = selectedCell();
     if (!c || state.selection.size !== 1) return;
     e.preventDefault();
+    if (c.syl !== cleanSyllable($('fSyl').value)) c.ph = '';
     c.syl = cleanSyllable($('fSyl').value);
     const next = nextCellOnPath(c, e.shiftKey);
     if (next) selectOnly(key(next.q, next.r));
@@ -1941,6 +1947,7 @@ let imp = null;   // { an, roles: { lineId: role } }
 function setupImport() {
   const drop = $('impDrop');
   $('import').addEventListener('click', () => {
+    loadDictionary().then(() => { if (imp) updateImportPreview(); });
     if (!imp) { $('impBody').hidden = true; $('impGo').disabled = true; }
     $('importDialog').showModal();
   });
@@ -2139,7 +2146,7 @@ function runImport() {
       const c = newCell(n.q, n.r);
       const t = n.tok;
       Object.assign(c, { channel: ch, mode: 'cycle', start: i === 0, dur: t.len, durMode: 'note', scale: 'major', root: 60 });
-      if (t.kind === 'note') Object.assign(c, { pitch: 'abs', note: t.note, vel: t.vel || 100, gate: t.gate ?? 85, syl: cleanSyllable(t.syl || '') });
+      if (t.kind === 'note') Object.assign(c, { pitch: 'abs', note: t.note, vel: t.vel || 100, gate: t.gate ?? 85, syl: cleanSyllable(t.syl || ''), ph: t.ph || '' });
       else if (t.kind === 'hold') Object.assign(c, { hold: true, gate: t.gate ?? 100 });
       else if (t.kind === 'rest') c.rest = true;
       else if (t.kind === 'drum') Object.assign(c, { drums: t.drums || [], vel: t.vel || 100 });
@@ -2586,7 +2593,7 @@ function preview(c) {
   endPreview();
   const ch = previewChannel(c);
   const vel = c.velRel ? Math.min(127, Math.max(1, 100 + (c.velStep | 0))) : c.vel;
-  sendMidi([0x90 | ch, note, vel], nowSec(), c.syl);
+  sendMidi([0x90 | ch, note, vel], nowSec(), sungText(c));
   preview_ = { ch, note, timer: setTimeout(endPreview, ch === VOICE_CHANNEL ? 380 : 220) };
 }
 
@@ -2741,7 +2748,7 @@ function schedule() {
       const t = tickToTime(e.tick);
       transport.lastEventTime = Math.max(transport.lastEventTime, t);
       if (e.kind === EVENT_MIDI) {
-        sendMidi(midiBytes(e), t, e.d === 1 && (e.a & 0x0F) === VOICE_CHANNEL ? state.cells.get(key(e.e, e.f))?.syl : undefined);
+        sendMidi(midiBytes(e), t, e.d === 1 && (e.a & 0x0F) === VOICE_CHANNEL ? sungText(state.cells.get(key(e.e, e.f))) : undefined);
         if ((e.a & 0xF0) === 0x90 && e.c > 0) {
           if ((e.a & 0x0F) === DRUM_CH - 1) visQueue.push({ t, type: 'drum', note: e.b, vel: e.c });
           else if (show?.isOpen()) visQueue.push({ t, type: 'note', ch: e.a & 0x0F, note: e.b, vel: e.c });
@@ -3228,6 +3235,7 @@ async function boot() {
   renderPanel();
   requestAnimationFrame(frame);
   setTimeout(prefetchSoundEngine, 3000);
+  setTimeout(loadDictionary, 4000);   // the pronouncing dictionary (~700 kB), for the voice
   if (PLAY_MODE) setupPlayView();
   $('showBtn').addEventListener('click', openShow);
   const shared = await openSharedFromUrl();
