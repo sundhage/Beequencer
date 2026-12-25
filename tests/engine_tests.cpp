@@ -93,6 +93,53 @@ static void testNoteOnsNameTheirCell()
     for (size_t i = 0; i < ons.size(); ++i) { CHECK(ons[i].d == 1); CHECK(ons[i].e == (int) i); CHECK(ons[i].f == 0); }
 }
 
+static void testEmitter()
+{
+    std::printf("a start cell emits a new playhead every interval (count, cap, live)\n");
+    Engine& e = g_engine;
+    auto ons = [&](int32_t upTo) { return filter(renderAll(e, upTo), isNoteOn); };
+    // a one-cell path: each playhead plays one note (an eighth) and ends
+    e.init();
+    e.setCell(0, 0, makeCell(60, 480, ExitMode::Cycle, 0, true));
+    e.setEmit(0, 0, 960, 0);
+    e.start(1);
+    auto a = ons(960 * 8);
+    CHECK(a.size() == 8);
+    for (size_t i = 0; i < a.size(); ++i) CHECK(a[i].tick == (int32_t) (i * 960));
+    // a count: three in all (the one at Play included)
+    e.init();
+    e.setCell(0, 0, makeCell(60, 480, ExitMode::Cycle, 0, true));
+    e.setEmit(0, 0, 960, 3);
+    e.start(1);
+    CHECK(ons(960 * 8).size() == 3);
+    // a cap: playheads that never end, one every eighth, at most maxPlayheads (2) alive
+    e.init();
+    e.setMaxPlayheads(2);
+    e.setCell(0, 0, makeCell(60, 480, ExitMode::Cycle, dirBit(E), true));
+    e.setCell(1, 0, makeCell(62, 480, ExitMode::Cycle, dirBit(W)));
+    e.setEmit(0, 0, 480, 0);
+    e.start(1);
+    renderAll(e, 480 * 20);
+    CHECK(e.activePlayheads() == 2);
+    // added while playing: the next beat of its grid (render to 1000 -> next at 1920)
+    e.init();
+    e.setCell(0, 0, makeCell(60, 480, ExitMode::Cycle, 0, true));
+    e.start(1);
+    CHECK(ons(1000).size() == 1);
+    e.setEmit(0, 0, 960, 0);
+    auto b = ons(4000);
+    CHECK(b.size() == 3);
+    if (b.size() == 3) { CHECK(b[0].tick == 1920); CHECK(b[1].tick == 2880); CHECK(b[2].tick == 3840); }
+    // not a start cell: no emitting
+    e.init();
+    e.setCell(0, 0, makeCell(60, 480, ExitMode::Cycle, dirBit(E), true));
+    e.setCell(1, 0, makeCell(62, 480, ExitMode::Cycle, 0));
+    e.setEmit(1, 0, 480, 0);
+    e.start(1);
+    CHECK(ons(480 * 10).size() == 2);
+    e.setMaxPlayheads(8);
+}
+
 static void testEventsSortedAcrossChunks()
 {
     std::printf("events come out sorted, independent of render chunking\n");
@@ -1213,6 +1260,7 @@ int main()
 {
     testLinearChainEnds();
     testNoteOnsNameTheirCell();
+    testEmitter();
     testEventsSortedAcrossChunks();
     testNoteOffBeforeNoteOnSameTick();
     testRestCell();

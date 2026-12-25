@@ -141,6 +141,10 @@ HS_EXPORT(hs_set_duration) void hs_set_duration(int q, int r, int mode, int ms)
 
 HS_EXPORT(hs_set_tempo) void hs_set_tempo(float bpm) { g_engine.setTempo(bpm); }
 
+// A start cell as an emitter: a new playhead every `everyTicks` (0 = off),
+// `count` in all (0 = for ever). Call after hs_set_cell.
+HS_EXPORT(hs_set_emit) void hs_set_emit(int q, int r, int everyTicks, int count) { g_engine.setEmit(q, r, everyTicks, count); }
+
 // Drums a playhead on channel 10 hits in this cell (bits: kick, snare, clap,
 // closed hat, open hat, perc, crash). Call after hs_set_cell.
 HS_EXPORT(hs_set_drums) void hs_set_drums(int q, int r, int mask)

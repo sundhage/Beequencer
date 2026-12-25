@@ -150,6 +150,8 @@ function newCell(q, r, tmpl) {
     params: [],
     drums: [],                    // drum cell: drums hit by playheads on channel 10 (see DRUM_IDS)
     syl: '',                      // the syllable the voice (channel 4) sings here ('' = "ah")
+    emitEvery: 0,                 // start cell as an emitter: a new playhead every this many ticks (0 = off)
+    emitCount: 0,                 // ...this many in all, the one at Play included (0 = for ever)
     ph: '',                       // its pronunciation from an import (a word's part, ARPAbet), '' = from syl
   };
 }
@@ -855,7 +857,8 @@ function renderGrid() {
     sub.textContent = (sung ? `${pitchLabel(c)} · ` : '') + cellDurLabel(c) + (c.params.length ? ' ~' : '') + (c.start && c.life > 0 ? ` ↓${c.life}` : !c.start && c.setLife ? ` ↓${c.life || '∞'}` : '');
     const top = el('text', { x, y: y - 15, class: (c.start || c.setScale ? 'mode key' : 'mode') }, gLabels);
     const drumStart = c.start && c.channel === DRUM_CH;
-    top.textContent = drumStart ? '▶ Drums' : c.start ? `▶${c.channel} ${NOTE_NAMES[c.root % 12]}${Math.floor(c.root / 12) - 1}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : '';
+    const emits = c.start && c.emitEvery > 0 ? '✦' : '';   // an emitter
+    top.textContent = drumStart ? `▶${emits} Drums` : c.start ? `▶${emits}${c.channel} ${NOTE_NAMES[c.root % 12]}${Math.floor(c.root / 12) - 1}` : c.setScale && !drum ? `♮ ${keyLabel(c)}` : '';
     if (c.start) top.style.fill = edgeColor(c.channel || 1);
   }
   playheadsDirty = true;
@@ -1331,6 +1334,11 @@ function renderPanel() {
       ? 'steps from here for the playhead passing (this cell included; empty = forever)'
       : 'the passing playhead keeps the lifetime it has';
   $('chanRow').hidden = !c.start;
+  $('emitRow').hidden = !c.start;
+  $('fEmit').value = String(c.emitEvery || 0);
+  if ($('fEmit').value !== String(c.emitEvery || 0)) $('fEmit').value = '0';
+  $('fEmitCountLab').hidden = !c.emitEvery;
+  if (document.activeElement !== $('fEmitCount')) $('fEmitCount').value = c.emitCount || '';
   $('fChannel').value = String(c.channel || 1);
   $('fLife').value = c.life || '';
   $('keyHint').hidden = drum;
@@ -1681,6 +1689,11 @@ function bindPanel() {
   $('fScale').addEventListener('change', withCell(c => { c.scale = $('fScale').value; commit(); preview(c); }));
   $('fSetScale').addEventListener('change', withCell(c => { c.setScale = $('fSetScale').checked; commit(); }));
   $('fLife').addEventListener('change', withCell(c => { c.life = clampInt($('fLife').value, 0, 9999, 0); commit(); }));
+  // emitter: intervals from a sixteenth to 8 bars
+  for (const [ticks, label] of [[0, 'off'], [240, '1/16'], [480, '1/8'], [960, '1/4'], [1920, '1/2'], [2880, '3/4'], [3840, '1 bar'],
+    [7680, '2 bars'], [11520, '3 bars'], [15360, '4 bars'], [30720, '8 bars']]) $('fEmit').add(new Option(label, String(ticks)));
+  $('fEmit').addEventListener('change', withCell(c => { if (!c.start) return; c.emitEvery = +$('fEmit').value; commit(); }));
+  $('fEmitCount').addEventListener('change', withCell(c => { if (!c.start) return; c.emitCount = clampInt($('fEmitCount').value, 0, 9999, 0); commit(); }));
   $('fSetLife').addEventListener('change', withCell(c => { c.setLife = $('fSetLife').checked; commit(); }));
   $('fChannel').addEventListener('change', withCell(c => {
     const v = +$('fChannel').value;
@@ -3219,6 +3232,7 @@ function closeShow() {
 // Small debug hook for the browser console (and tests)
 window.beequencer = window.hexseq = {
   get audioCtx() { return audioCtx; }, get rack() { return rack; }, get tutor() { return tutor; }, get show() { return show; }, transport, state,
+  commit: opts => commit(opts),   // after changing state.cells from the console or a test
 };
 
 async function boot() {

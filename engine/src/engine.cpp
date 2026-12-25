@@ -67,6 +67,9 @@ void Engine::init()
     }
     cellCount_ = 0;
     for (int i = 0; i < kMaxPlayheads; ++i) playheads_[i] = Playhead{};
+    emitterCount_ = 0;
+    emittersDirty_ = true;
+    started_ = false;
     nextPlayheadId_ = 1;
     maxPlayheads_ = 8;
     merge_ = true;
@@ -159,6 +162,8 @@ bool Engine::setCell(int q, int r, const Cell& cell)
     if (c.scale >= kNumScales) c.scale = 0;
     if (c.isStart) c.setsLifetime = false;
     else if (!c.setsLifetime) c.lifetime = 0;
+    if (!c.isStart || c.emitEvery < 0) { c.emitEvery = 0; c.emitCount = 0; }
+    emittersDirty_ = true;
     if (c.midiChannel > 15) c.midiChannel = 0;
     c.drumMask &= (uint8_t) ((1u << kNumDrums) - 1);
     c.velocity = (uint8_t) clampi(c.velocity, 1, 127);
@@ -176,6 +181,7 @@ void Engine::removeCell(int q, int r)
     if (idx >= 0) {
         cells_[idx].key = kTombKey;
         --cellCount_;
+        emittersDirty_ = true;
     }
 }
 
@@ -194,6 +200,15 @@ const Cell* Engine::cellAt(int q, int r) const
 }
 
 void Engine::setMaxPlayheads(int n) { maxPlayheads_ = clampi(n, 1, kMaxPlayheads); }
+
+void Engine::setEmit(int q, int r, int32_t everyTicks, int count)
+{
+    Cell* c = cellAt(q, r);
+    if (!c) return;
+    const int32_t every = c->isStart && everyTicks > 0 ? (everyTicks < kPPQ / 8 ? kPPQ / 8 : everyTicks) : 0;
+    const uint16_t n = (uint16_t) (every ? clampi(count, 0, 9999) : 0);
+    if (c->emitEvery != every || c->emitCount != n) { c->emitEvery = every; c->emitCount = n; emittersDirty_ = true; }
+}
 void Engine::setMerge(bool merge)   { merge_ = merge; }
 void Engine::setChannel(int ch)     { channel_ = clampi(ch, 0, 15); }
 void Engine::setTempo(float bpm)    { tempo_ = bpm < 10.f ? 10.f : (bpm > 999.f ? 999.f : bpm); }
@@ -263,7 +278,47 @@ void Engine::start(uint32_t seed)
         startQ_[j] = q;
         startR_[j] = r;
     }
-    for (int i = 0; i < n; ++i) spawn(startQ_[i], startR_[i], 0, nullptr);
+    for (int i = 0; i < n; ++i) {
+        const int slot = spawn(startQ_[i], startR_[i], 0, nullptr);
+        const Cell* c = cellAt(startQ_[i], startR_[i]);
+        if (slot >= 0 && c && c->emitEvery > 0) playheads_[slot].emitter = packKey(startQ_[i], startR_[i]);
+    }
+    started_ = true;
+    syncEmitters(true);
+}
+
+// The emitters from the cells. Kept by start cell across edits; a new one (or
+// one whose interval changed) emits next on its interval's grid from tick 0, a
+// fresh start (Play) counts the playhead spawned at tick 0 as its first.
+void Engine::syncEmitters(bool fresh)
+{
+    Emitter old[kMaxEmitters];
+    const int oldCount = emitterCount_;
+    for (int i = 0; i < oldCount; ++i) old[i] = emitters_[i];
+    emitterCount_ = 0;
+    for (int i = 0; i < kTableSize && emitterCount_ < kMaxEmitters; ++i) {
+        const uint32_t k = cells_[i].key;
+        if (k == kEmptyKey || k == kTombKey) continue;
+        const Cell& c = cells_[i].cell;
+        if (!c.isStart || c.emitEvery <= 0) continue;
+        Emitter e{ k, c.emitEvery, c.emitCount, 1, c.emitEvery };
+        if (!fresh) {
+            const Emitter* was = nullptr;
+            for (int j = 0; j < oldCount; ++j) if (old[j].key == k) was = &old[j];
+            if (was && was->every == e.every) { e.emitted = was->emitted; e.nextTick = was->nextTick; }
+            else {
+                e.emitted = was ? was->emitted : 0;
+                e.nextTick = ((renderedTo_ + e.every - 1) / e.every) * e.every;   // the next beat of its grid
+            }
+        }
+        emitters_[emitterCount_++] = e;
+    }
+    // a fixed order (by key) keeps playback deterministic
+    for (int i = 1; i < emitterCount_; ++i)
+        for (int j = i; j > 0 && emitters_[j - 1].key > emitters_[j].key; --j) {
+            const Emitter t = emitters_[j]; emitters_[j] = emitters_[j - 1]; emitters_[j - 1] = t;
+        }
+    emittersDirty_ = false;
 }
 
 int Engine::spawn(int q, int r, int32_t tick, const Playhead* parent)
@@ -292,6 +347,7 @@ int Engine::spawn(int q, int r, int32_t tick, const Playhead* parent)
             p.heldNote = -1; // a forked copy never owns its parent's sounding note
             p.velocity = parent ? parent->velocity : kDefaultVelocity;
             p.durMs = parent ? parent->durMs : 480.f * 60000.f / (tempo_ * (float) kPPQ); // an eighth
+            p.emitter = parent ? parent->emitter : 0;
             if (!parent) {
                 const Cell* c = cellAt(q, r);
                 p.lifetime = (c && c->isStart) ? c->lifetime : 0;
@@ -689,6 +745,8 @@ int Engine::render(int32_t toTick)
         renderedTo_ = toTick;
     }
 
+    if (started_ && emittersDirty_) syncEmitters(false);
+
     for (;;) {
         int best = -1;
         for (int i = 0; i < kMaxPlayheads; ++i) {
@@ -697,6 +755,25 @@ int Engine::render(int32_t toTick)
             if (best < 0 || p.nextTick < playheads_[best].nextTick
                 || (p.nextTick == playheads_[best].nextTick && p.id < playheads_[best].id))
                 best = i;
+        }
+        // an emitter due before (or with) the next playhead step: a new playhead
+        int em = -1;
+        for (int i = 0; i < emitterCount_; ++i) {
+            const Emitter& e = emitters_[i];
+            if (e.nextTick >= toTick || (e.count > 0 && e.emitted >= e.count)) continue;
+            if (em < 0 || e.nextTick < emitters_[em].nextTick) em = i;
+        }
+        if (em >= 0 && (best < 0 || emitters_[em].nextTick <= playheads_[best].nextTick)) {
+            Emitter& e = emitters_[em];
+            const int q = (int16_t) (e.key & 0xFFFFu), r = (int16_t) (e.key >> 16);
+            int alive = 0;
+            for (int i = 0; i < kMaxPlayheads; ++i) alive += (playheads_[i].active && playheads_[i].emitter == e.key) ? 1 : 0;
+            if (alive < maxPlayheads_ && cellAt(q, r)) {
+                const int slot = spawn(q, r, e.nextTick, nullptr);
+                if (slot >= 0) { playheads_[slot].emitter = e.key; ++e.emitted; }
+            }
+            e.nextTick += e.every;
+            continue;
         }
         if (best < 0) break;
         advance(playheads_[best]);

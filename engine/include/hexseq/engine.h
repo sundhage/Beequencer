@@ -12,7 +12,7 @@
 
 namespace hexseq {
 
-constexpr int kEngineVersion = 21;    // bump on behaviour changes (shown in the UI)
+constexpr int kEngineVersion = 22;    // bump on behaviour changes (shown in the UI)
 constexpr int kPPQ           = 960;   // ticks per quarter note
 constexpr int kDrumChannel   = 9;     // MIDI channel 10: playheads on it play drum cells
 constexpr int kNumDrums      = 7;     // drums a cell can hit (bits of Cell::drumMask)
@@ -27,6 +27,7 @@ constexpr int kTableBits     = 13;
 constexpr int kTableSize     = 1 << kTableBits; // >= 2 x kMaxCells
 constexpr int kMaxParams     = 4;     // parameter changes per cell
 constexpr int kMaxPlayheads  = 64;    // playhead pool shared by all start cells
+constexpr int kMaxEmitters   = 32;    // start cells that emit new playheads at an interval
 constexpr int kQueueSize     = 4096;  // pending (future) events
 constexpr int kOutSize       = 4096;  // events returned per render call
 constexpr int kRampStepTicks = 30;    // resolution of parameter ramps
@@ -113,6 +114,11 @@ struct Cell {
     uint16_t lifetime;
     bool     setsLifetime;
     uint8_t  midiChannel;// start cell: MIDI channel 0..15 for everything started here
+    // Start cell as an emitter: besides the playhead at Play, a new one is born
+    // here every emitEvery ticks (0 = never), emitCount in all (0 = for ever).
+    // At most maxPlayheads of one emitter's playheads (forks included) are alive.
+    int32_t  emitEvery;
+    uint16_t emitCount;
     uint8_t  velocity;   // 1..127 (absolute)
     bool     velRelative;// velocity = playhead's last velocity + velStep (clamped to 1..127)
     uint8_t  drumMask;   // drums hit by a playhead on the drum channel (bits, see kDrumNotes);
@@ -205,6 +211,7 @@ public:
     void setChannel(int ch);       // fallback MIDI channel 0..15 (start cells set their own)
     // Tempo for durations given in milliseconds (ticks stay tempo-relative).
     void setTempo(float bpm);
+    void     setEmit(int q, int r, int32_t everyTicks, int count); // start cell as an emitter (0 = not)
 
     // ---- Transport -------------------------------------------------------
     // Resets playheads to the start cells at tick 0. Deterministic per seed.
@@ -239,7 +246,20 @@ private:
         int32_t id;
         int32_t q, r;      // cell to enter at nextTick
         int32_t nextTick;
+        uint32_t emitter;  // key of the emitting start cell (forks inherit it), 0 = none
     };
+    struct Emitter {
+        uint32_t key;      // the start cell
+        int32_t  every;
+        int32_t  count;    // 0 = for ever
+        int32_t  emitted;
+        int32_t  nextTick;
+    };
+    Emitter  emitters_[kMaxEmitters];
+    int      emitterCount_ = 0;
+    bool     emittersDirty_ = true;
+    bool     started_ = false;
+    void     syncEmitters(bool fresh);  // from the cells; fresh: as at Play
 
     void     advance(Playhead& p);
     int      spawn(int q, int r, int32_t tick, const Playhead* parent); // returns slot or -1

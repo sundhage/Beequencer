@@ -51,6 +51,15 @@ last step length; forks inherit it; 5 ms to 60 s). The cell shows `250ms` or
   forever). A cell inside a loop sets the lifetime again on every pass. A playhead
   whose lifetime a cell changes leaves its old family: it stops alone, and forks
   it makes from there follow it. The grid shows these cells as `↓4` or `↓∞`.
+- **Emitters:** a start cell can **emit** new playheads at an interval: set
+  **Emit every** (1/16 to 8 bars) in its Playhead section, and optionally how
+  many **times** in all (empty = for ever; the playhead at Play counts as the
+  first). Each new playhead starts on the interval's beat, as if the start cell
+  were pressed again: same channel, key and lifetime. At most **Playheads**
+  (Settings) of one emitter's playheads, forks included, are alive at once, so
+  give them a lifetime or let paths end, and you get canons, swarms and
+  overlapping rounds. An emitter added while playing starts on the next beat of
+  its interval. Emitting start cells show ✦ in the grid.
 - **Velocity** is absolute by default. Tick **relative** to change the velocity
   of the playhead's previous note instead (−64…+64, clamped to 1–127; double-click
   the slider for ±0). Rests and holds don't change it, forks inherit it, and a

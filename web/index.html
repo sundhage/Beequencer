@@ -147,6 +147,10 @@
             <label>Lifetime <input id="fLife" type="number" min="0" max="9999" placeholder="∞"></label>
             <span class="hint" id="lifeHint"></span>
           </div>
+          <div class="row" id="emitRow" title="An emitter: besides the playhead at Play, a new one starts here at every interval (on the interval's beat). At most 'Playheads' (Settings) of them are alive at once; a lifetime ends each.">
+            <label>Emit every <select id="fEmit"></select></label>
+            <label id="fEmitCountLab">times <input id="fEmitCount" type="number" min="0" max="9999" placeholder="∞"></label>
+          </div>
         </fieldset>
 
         <fieldset>

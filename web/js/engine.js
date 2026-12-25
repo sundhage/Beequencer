@@ -58,6 +58,8 @@ export class Engine {
       ex.hs_set_scale(c.q, c.r, c.setScale ? 1 : 0, c.root, scaleIndex(c.scale));
       // start cells: lifetime of what starts there; other cells may set a new one for passing playheads
       ex.hs_set_lifetime(c.q, c.r, !c.start && c.setLife ? 1 : 0, c.start || c.setLife ? (c.life | 0) : 0);
+      // a start cell as an emitter: a new playhead every emitEvery ticks, emitCount in all
+      ex.hs_set_emit?.(c.q, c.r, c.start ? (c.emitEvery | 0) : 0, c.emitCount | 0);
       ex.hs_set_cell_channel(c.q, c.r, (c.channel || 1) - 1);
       c.weights.forEach((w, d) => ex.hs_set_weight(c.q, c.r, d, w));
       // cycle mode: order (3 bits per slot, 7 = unused) and repeats
