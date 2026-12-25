@@ -214,10 +214,21 @@ consonants.
   A whole word in one cell (`morning`) is pronounced right, its later vowels
   sung briefly at the end of the note. Singing sounds (`ooh`, `la`, `mm`,
   `shh`) have their own spellings. The field shows the phonemes it will sing.
-  A syllable inside a word can start with `-` (`ba` `-by`: the y says "ee").
   For full control, write the phonemes in brackets: `[HH AH L OW]` (ARPAbet).
   A word-final s is sung unvoiced (stars, dreams), so it follows the hard
   consonants; write z for a buzz.
+- **A word over several cells:** end a syllable with a hyphen and the next
+  cell goes on with the same word: `ar-` `ma-` `gedd-` `on` is sung as
+  "armageddon", not four words. The whole word is looked up and cut into one
+  part per cell: each part gets the vowels its letters suggest, and the
+  consonants between parts go where your spelling puts them (`gedd-` `on`
+  keeps the d in the third cell, `ged-` `don` moves it to the fourth). A
+  syllable starting with `-` (`ba` `-by`) joins the cell before it the same
+  way. The word is followed through the cells' exits (holds in between are
+  fine; with several exits, the first that goes on with the word counts). A
+  word the dictionary doesn't know is sung part by part, the later parts read
+  as the inside of a word. The Syllable field shows each cell's part, and the
+  lyric line in show mode joins the parts into the word.
 - **The sound** (Voice tab): a formant synthesizer in C++ (`synth/src/voice.cpp`),
   in the spirit of Klatt's: a glottal pulse through five formant resonators,
   filtered noise for s, sh and f, bursts for p, t and k, a nasal resonance for m,

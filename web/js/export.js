@@ -2,6 +2,7 @@
 // the same C++ engines as playback, as one stereo mix or one stem per synth and
 // the drums, and encodes WAV files (stems go into a .zip).
 
+import { makeSungText } from './words.js';
 import { loadEngine, EVENT_MIDI } from './engine.js';
 import { SynthRack, DELAY_DIVS } from './synth.js';
 
@@ -99,7 +100,9 @@ export async function renderExport(opts) {
     : [{ name: 'Mix', channels: null, limiter: true }];
   // the voice sings consonants before the beat: leave room for the first ones
   const start = sim.channels.includes(3) ? VOICE_START : START;
-  const syl = new Map([...cells].map(c => [`${c.q},${c.r}`, c.ph ? `[${c.ph}]` : c.syl || '']));
+  const byKey = new Map([...cells].map(c => [`${c.q},${c.r}`, c]));
+  const sungText = makeSungText(k => byKey.get(k));   // words over several cells, as when playing
+  const syl = new Map([...byKey].map(([k, c]) => [k, sungText(c) || '']));
   const syllableAt = (q, r) => syl.get(`${q},${r}`);
   const out = [];
   for (const [i, job] of jobs.entries()) {

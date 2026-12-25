@@ -256,6 +256,57 @@ export function splitWord(word, n) {
   return parts;
 }
 
+// A word typed over several cells with hyphens ("ar-", "ma-", "gedd-", "on"):
+// the whole word's pronunciation, cut into one part per cell. Each part gets
+// as many vowels as its letters suggest (evenly if that doesn't add up); the
+// consonants between two parts go where the spelling puts them ("gedd-" keeps
+// its d, "ma-" + "gedd" gives the g to the next part), else by the usual onsets.
+// Returns an array of phoneme arrays, or null (an unknown word, or too few vowels
+// for the parts).
+const stripHy = t => String(t ?? '').trim().replace(/^-+|-+$/g, '');
+export function splitWordParts(texts) {
+  const parts = texts.map(stripHy);
+  const n = parts.length;
+  const word = normWord(parts.join(''));
+  if (!n || !word) return null;
+  const ph = cmuLookup(word);                // a word the dictionary doesn't know: null (sung part by part)
+  if (!ph) return null;
+  const nuclei = ph.map((p, i) => (VOWELS.has(p) ? i : -1)).filter(i => i >= 0);
+  if (nuclei.length < n) return null;
+  // vowels per part from its letters (a silent e at the very end doesn't count)
+  let counts = parts.map((t, i) => {
+    const w = t.toLowerCase().replace(/[^a-z]/g, '');
+    const g = (w.match(/[aeiouy]+/g) || []).length;
+    return i === n - 1 && g > 1 && /[^aeiouy]e$/.test(w) ? g - 1 : g;
+  });
+  if (counts.some(c => c < 1) || counts.reduce((a, b) => a + b, 0) !== nuclei.length) {
+    const base = Math.floor(nuclei.length / n), extra = nuclei.length % n;
+    counts = parts.map((_, i) => base + (i < extra ? 1 : 0));
+  }
+  const out = [];
+  let start = 0, k = 0;
+  for (let s = 0; s < n - 1; s++) {
+    k += counts[s];
+    const a = nuclei[k - 1], b = nuclei[k];
+    const cons = ph.slice(a + 1, b);
+    const prevCons = /[^aeiouy]$/i.test(parts[s]), nextCons = /^[^aeiouy]/i.test(parts[s + 1]);
+    let take;                                   // consonants that start the next part
+    if (!nextCons) take = 0;
+    else if (!prevCons) take = cons.length;
+    else {
+      take = cons.length <= 1 ? cons.length : (cons.length >= 2 && ONSETS.has(cons.slice(-2).join(' ')) ? 2 : 1);
+      if (cons.length >= 2) take = Math.min(take, cons.length - 1);
+    }
+    const cut = b - take;
+    out.push(ph.slice(start, cut));
+    start = cut;
+  }
+  out.push(ph.slice(start));
+  const last = out[n - 1];
+  if (last[last.length - 1] === 'Z' && word.endsWith('s') && !KEEP_Z.has(word)) last[last.length - 1] = 'S';
+  return out.map(p => p.slice(0, MAX_SYLLABLE));
+}
+
 // short words that keep their z
 const KEEP_Z = new Set(['is', 'his', 'as', 'has', 'was', 'does', 'goes', 'says', 'these', 'those', 'whose', 'lose', 'rose', 'nose', 'close', 'choose']);
 

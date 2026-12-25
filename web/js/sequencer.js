@@ -2,6 +2,7 @@ import { loadEngine, EVENT_MIDI, EVENT_ENTER, EVENT_END } from './engine.js';
 import { simulate, renderExport, encodeWav, makeZip, fmtDuration, ticksToSec, MAX_MINUTES } from './export.js';
 import { SynthRack, defaultRackSettings, normalizeRackSettings, RACK_SIZE, VOICE_CHANNEL, VOICE_MAX_LEAD, prefetchSoundEngine } from './synth.js';
 import { syllableToPhonemes, cleanSyllable, loadDictionary } from './g2p.js';
+import { makeSungText } from './words.js';
 import * as MI from './midi-import.js';
 import { mountSynthUI, SYNTH_COLORS } from './synth-ui.js';
 import { voiceForNote } from './drums.js';
@@ -69,7 +70,8 @@ const pitchLabel = c => (c.hold ? '⌒' : c.rest ? '·' : c.pitch === 'abs' ? no
 const sylLabel = t => (t.length > 9 ? `${t.slice(0, 8)}…` : t);
 // what a voice cell sings: its syllable, or the pronunciation an import gave it
 // (a word's part, e.g. "mor" of "morning": [M AO R])
-const sungText = c => (c?.ph ? `[${c.ph}]` : c?.syl);
+// and a word over several cells ("ar-" "ma-" "gedd-" "on"): its part of the word (words.js)
+const sungText = makeSungText(k => state.cells.get(k));
 
 // The note a cell would play on its own, for previews. Relative cells depend on
 // the path that leads to them, so only start cells and static notes have one.
@@ -1302,7 +1304,7 @@ function renderPanel() {
   $('pitchLegend').textContent = drum ? 'Drums' : isVoiceCell(c) ? 'Pitch & syllable' : 'Pitch';
   $('sylRow').hidden = drum || !isVoiceCell(c);
   if (document.activeElement !== $('fSyl')) $('fSyl').value = c.syl || '';
-  showSylPhonemes(c.syl, c.ph);
+  showSylPhonemes(c.syl, sungText(c));
   $('pitchOnly').hidden = drum;
   $('drumPick').hidden = !drum;
   $('gateRow').hidden = drum;
@@ -1464,8 +1466,9 @@ function renderCycleList(c) {
 
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
 
-function showSylPhonemes(text, given) {
-  const ph = given ? given.split(' ') : syllableToPhonemes(text);
+// sung: what the cell sings (sungText), "[AA R]" when it is a part of a word
+function showSylPhonemes(text, sung) {
+  const ph = syllableToPhonemes(sung ?? text);
   $('fSylPh').textContent = text ? (ph.length ? ph.join(' ').toLowerCase() : '?') : '';
   $('fSylPh').title = 'How the voice will pronounce it (ARPAbet phonemes)';
 }
@@ -1710,7 +1713,7 @@ function bindPanel() {
   $('fSyl').addEventListener('input', withCell(c => {
     c.syl = cleanSyllable($('fSyl').value);
     c.ph = '';                                  // typed by hand: pronounced from the text
-    showSylPhonemes(c.syl);
+    showSylPhonemes(c.syl, sungText(c));
     if (!batching) renderGrid();
   }));
   $('fSyl').addEventListener('change', () => { const c = selectedCell(); commit({ redrawPanel: false }); if (c) preview(c); });
