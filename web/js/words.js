@@ -15,7 +15,7 @@ import { splitWordParts } from './g2p.js';
 const MAX_PARTS = 12;
 const endsJoin = c => /-$/.test(String(c?.syl ?? '').trim());
 const startsJoin = c => /^-/.test(String(c?.syl ?? '').trim());
-const sings = c => c && !c.rest && !c.hold && !c.ph && String(c.syl ?? '').trim() !== '';
+const sings = c => c && !c.rest && !c.hold && String(c.syl ?? '').trim() !== '';
 
 export function makeSungText(getCell) {
   const at = (q, r) => getCell(`${q},${r}`);
@@ -50,8 +50,8 @@ export function makeSungText(getCell) {
 
   return function sungText(c) {
     if (!c) return undefined;
-    if (c.ph) return `[${c.ph}]`;                 // a part given by an import
-    if (!sings(c) || (!endsJoin(c) && !startsJoin(c) && !prevCells(c).some(p => joins(p, c)))) return c.syl;
+    const own = () => (c.ph ? `[${c.ph}]` : c.syl);   // its own: as an import gave it, or as typed
+    if (!sings(c) || (!endsJoin(c) && !startsJoin(c) && !prevCells(c).some(p => joins(p, c)))) return own();
     const chain = [c], seen = new Set([`${c.q},${c.r}`]);
     for (let cur = c; chain.length < MAX_PARTS;) {      // back to the word's start
       const p = prevCells(cur).find(x => joins(x, cur) && !seen.has(`${x.q},${x.r}`));
@@ -63,13 +63,15 @@ export function makeSungText(getCell) {
       if (!n) break;
       chain.push(n); seen.add(`${n.q},${n.r}`); cur = n;
     }
-    if (chain.length < 2) return c.syl;
+    // a single cell, or a word an import already split (every part has its pronunciation)
+    if (chain.length < 2 || chain.every(x => x.ph)) return own();
     const i = chain.indexOf(c);
     const mine = splitWordParts(chain.map(x => x.syl))?.[i];
     if (mine?.length) return `[${mine.join(' ')}]`;
-    // not in the dictionary: each part on its own, the later ones read as the
-    // inside of a word (no word-initial rules)
-    const own = String(c.syl).trim().replace(/^-+|-+$/g, '');
-    return i > 0 ? `-${own}` : own;
+    // not in the dictionary: each part on its own (an imported one as the import
+    // said), the later ones read as the inside of a word (no word-initial rules)
+    if (c.ph) return own();
+    const text = String(c.syl).trim().replace(/^-+|-+$/g, '');
+    return i > 0 ? `-${text}` : text;
   };
 }

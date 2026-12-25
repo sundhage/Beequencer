@@ -227,7 +227,8 @@ consonants.
   way. The word is followed through the cells' exits (holds in between are
   fine; with several exits, the first that goes on with the word counts). A
   word the dictionary doesn't know is sung part by part, the later parts read
-  as the inside of a word. The Syllable field shows each cell's part, and the
+  as the inside of a word. Imported cells join in too (`hea-` typed before an
+  imported `ven` sings "heaven"). The Syllable field shows each cell's part, and the
   lyric line in show mode joins the parts into the word.
 - **The sound** (Voice tab): a formant synthesizer in C++ (`synth/src/voice.cpp`),
   in the spirit of Klatt's: a glottal pulse through five formant resonators,
