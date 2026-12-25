@@ -2764,7 +2764,10 @@ function schedule() {
         sendMidi(midiBytes(e), t, e.d === 1 && (e.a & 0x0F) === VOICE_CHANNEL ? sungText(state.cells.get(key(e.e, e.f))) : undefined);
         if ((e.a & 0xF0) === 0x90 && e.c > 0) {
           if ((e.a & 0x0F) === DRUM_CH - 1) visQueue.push({ t, type: 'drum', note: e.b, vel: e.c });
-          else if (show?.isOpen()) visQueue.push({ t, type: 'note', ch: e.a & 0x0F, note: e.b, vel: e.c });
+          else if (show?.isOpen()) {
+            const voice = (e.a & 0x0F) === VOICE_CHANNEL && e.d === 1;
+            visQueue.push({ t, type: 'note', ch: e.a & 0x0F, note: e.b, vel: e.c, ...(voice && { syl: state.cells.get(key(e.e, e.f))?.syl || '', q: e.e, r: e.f }) });
+          }
         }
       } else if (e.kind === EVENT_ENTER) {
         visQueue.push({ t, type: 'enter', id: e.a, q: e.b, r: e.c, note: e.d, left: e.e, ch: e.f });
@@ -2907,7 +2910,7 @@ function frame() {
   while (visQueue.length && visQueue[0].t <= now) {
     const v = visQueue.shift();
     const inShow = show?.isOpen();
-    if (v.type === 'note') { if (inShow) show.onNote(v.ch, v.note, v.vel); continue; }
+    if (v.type === 'note') { if (inShow) show.onNote(v.ch, v.note, v.vel, v.syl, v.q, v.r); continue; }
     if (v.type === 'drum') { drumHit(v.note, now); if (inShow) show.onDrum(v.note, v.vel); continue; }
     if (v.type === 'enter') {
       playheads.set(v.id, { q: v.q, r: v.r, note: v.note, left: v.left, ch: v.ch });
@@ -3211,6 +3214,9 @@ async function openShow() {
         return srcAnalysers;
       },
       sourceColors: [edgeColor(1), edgeColor(2), edgeColor(3), edgeColor(DRUM_CH), edgeColor(VOICE_CH)],
+      isVoiceCell,
+      cellLabel: c => (c.rest || c.hold || isDrumCell(c) ? '' : c.syl),
+      voiceChannel: VOICE_CHANNEL,
       isPlaying: () => transport.playing || transport.starting,
       onPlayStop: () => { if (transport.playing) stop(); else play().then(() => show.sync()); show.sync(); },
       onExit: closeShow,

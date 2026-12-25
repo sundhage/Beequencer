@@ -371,6 +371,12 @@ view); `Space` plays/stops, `F` is full screen. `?show` in the address opens it 
 - Every note fires a rocket from its cell (higher notes fly higher, louder ones
   burst into more sparks) and the pillar jumps; the kick sends a ring over the
   floor and nudges the camera, snares and claps spray sparks, the crash showers.
+- **The voice** stands out: its cells are taller, with a soft halo on the floor
+  that breathes, and their syllables float above them. A sung syllable flares,
+  a copy of it rises from the cell in a ring of sparks, and it joins the
+  **lyric line** at the bottom of the screen (the newest syllable lit). A pause
+  or a full line starts a new line, and it fades out when the voice rests. A
+  hyphen joins a word's parts: `sae-` + `ven` (or `sae` + `-ven`) shows "saeven".
 - Glow (bloom), rims and stars follow the output level and the bass.
 - An aurora in the sky: soft curtains for each source (Synth 1, 2, 3 and the
   drums, in their colours, three layers each so they smear into each other),

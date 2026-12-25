@@ -5,6 +5,10 @@
 // bass. The camera alternates between an orbiting overview and following one
 // playhead at a time.
 //
+// Voice cells (reached by the singing voice) stand taller with a halo, and
+// their syllables float above them; a sung syllable flares, rises from its
+// cell, and joins the lyric line at the bottom of the screen.
+//
 // The sequencer feeds it the same events it draws in 2D (enter/end/drum) plus
 // note-ons, at their audio time. three.js is vendored (web/vendor/three.js).
 
@@ -19,11 +23,15 @@ import {
 
 const SQ3 = Math.sqrt(3);
 const cellPos = (q, r) => ({ x: SQ3 * (q + r / 2), z: 1.5 * r });
-const BASE_H = 0.5, START_H = 1.1;
-const MAX_ORBS = 64, MAX_PARTICLES = 6000, MAX_WAVES = 24;
+const BASE_H = 0.5, START_H = 1.1, VOICE_H = 1.05;
+const MAX_ORBS = 64, MAX_PARTICLES = 6000, MAX_WAVES = 24, MAX_FLOATS = 24;
 const KICKS = new Set([35, 36]), SNARES = new Set([38, 39, 40]);
 
-export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAnalysers, sourceColors, isPlaying, onPlayStop, onExit, exitLabel, getTitle }) {
+// the written syllable as shown: no phoneme brackets, no hyphens joining a word's parts
+const showSyl = s => String(s || '').trim().replace(/^\[|\]$/g, '').replace(/^-|-$/g, '').trim();
+
+export function createShow({ root, getCells, cellColor, isVoiceCell = () => false, cellLabel = () => '', voiceChannel = 3,
+  getAnalyser, getSourceAnalysers, sourceColors, isPlaying, onPlayStop, onExit, exitLabel, getTitle }) {
   // ---- DOM -----------------------------------------------------------------
   root.innerHTML = `
     <canvas class="showcanvas"></canvas>
@@ -34,6 +42,8 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
         <button class="showexit"></button>
       </div>
     </div>
+    <div class="showwords"></div>
+    <div class="showlyrics"></div>
     <div class="showstart"><button class="showbig">▶ Play</button><div class="showsub"></div></div>
     <div class="showbottom"><button class="showplay">▶ Play</button></div>`;
   const $r = sel => root.querySelector(sel);
@@ -322,12 +332,14 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
 
   // ---- cells: pillars, rims and caps (instanced) ------------------------------------------
   let cellList = [], cellIndex = new Map(), cellState = [];
-  let pillars = null, rims = null, caps = null;
+  let pillars = null, rims = null, caps = null, halos = null;
+  const wordsEl = $r('.showwords'), lyricsEl = $r('.showlyrics');
   const bounds = { cx: 0, cz: 0, radius: 10, world: 40 };
+  const floats = []; let floatNext = 0; // sung syllables rising from their cell
   const dummy = new Object3D();
 
   function buildCells() {
-    for (const m of [pillars, rims, caps]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [pillars, rims, caps, halos]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
     cellList = [...getCells()];
     cellIndex = new Map(cellList.map((c, i) => [`${c.q},${c.r}`, i]));
     const n = Math.max(1, cellList.length);
@@ -336,7 +348,10 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     rims = new InstancedMesh(rimGeo, new MeshBasicMaterial({ color: '#ffffff', toneMapped: false, side: DoubleSide }), n);
     const capGeo = new CircleGeometry(0.8, 6); capGeo.rotateX(-Math.PI / 2); capGeo.rotateY(Math.PI / 6);
     caps = new InstancedMesh(capGeo, new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), n);
-    for (const m of [pillars, rims, caps]) {
+    // voice cells: a wide soft halo on the floor around the pillar
+    const haloGeo = new RingGeometry(0.98, 1.22, 6, 1); haloGeo.rotateX(-Math.PI / 2); haloGeo.rotateY(Math.PI / 6);
+    halos = new InstancedMesh(haloGeo, new MeshBasicMaterial({ color: '#ffffff', toneMapped: false, side: DoubleSide, transparent: true, blending: AdditiveBlending, depthWrite: false }), n);
+    for (const m of [pillars, rims, caps, halos]) {
       m.instanceMatrix.setUsage(DynamicDrawUsage);
       m.instanceColor = new InstancedBufferAttribute(new Float32Array(n * 3), 3);
       m.instanceColor.setUsage(DynamicDrawUsage);
@@ -347,8 +362,28 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     cellState = cellList.map(c => {
       const p = cellPos(c.q, c.r);
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z);
-      return { x: p.x, z: p.z, base: c.start ? START_H : BASE_H, h: c.start ? START_H : BASE_H, vh: 0, glow: 0, color: new Color(cellColor(c)), start: !!c.start };
+      const voice = !!isVoiceCell(c);
+      const base = c.start ? START_H : voice ? VOICE_H : BASE_H;
+      const cs = { x: p.x, z: p.z, base, h: base, vh: 0, glow: 0, color: new Color(cellColor(c)), start: !!c.start, voice, flare: 0, label: null };
+      const text = voice ? showSyl(cellLabel(c)) : '';
+      if (text) {
+        const el = document.createElement('span');
+        el.className = 'sw';
+        el.textContent = text;
+        el.style.setProperty('--c', `#${cs.color.getHexString()}`);
+        cs.label = el;
+      }
+      return cs;
     });
+    wordsEl.replaceChildren(...cellState.filter(cs => cs.label).map(cs => cs.label));
+    floats.length = 0;
+    for (let i = 0; i < MAX_FLOATS; i++) {
+      const el = document.createElement('span');
+      el.className = 'sw float';
+      el.style.opacity = 0;
+      wordsEl.append(el);
+      floats.push({ el, born: -9, life: 1, x: 0, y: 0, z: 0 });
+    }
     if (!cellList.length) { x0 = x1 = z0 = z1 = 0; }
     bounds.cx = (x0 + x1) / 2; bounds.cz = (z0 + z1) / 2;
     bounds.radius = Math.max(6, Math.hypot(x1 - x0, z1 - z0) / 2 + 2);
@@ -416,7 +451,20 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     }
     return false;
   }
-  function onNote(ch, note, vel) { const p = { ch, note, vel }; if (!matchNow(p)) { pending.push(p); flushSoon(); } }
+  function onNote(ch, note, vel, syl, q, r) {
+    const p = { ch, note, vel, syl };
+    // the voice says which cell sang: fire there directly
+    if (ch === voiceChannel && q !== undefined) {
+      const idx = cellIndex.get(`${q},${r}`);
+      if (idx !== undefined) {
+        now = performance.now() / 1000;
+        for (const o of orbs.values()) if (o.ch === ch && o.cell === idx && o.lastEnter === now) o.used = now;
+        fire(p, cellState[idx], cellState[idx].color);
+        return;
+      }
+    }
+    if (!matchNow(p)) { pending.push(p); flushSoon(); }
+  }
   function onDrum(note, vel) { const p = { ch: 9, drum: note, vel }; if (!matchNow(p)) { pending.push(p); flushSoon(); } }
   // notes whose playhead entered earlier in the same frame were matched there;
   // the rest fire from their channel's most recent orb a moment later
@@ -443,11 +491,86 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
       else { sparkBurst(x, y + 0.4, z, new Color('#e8f6ff'), 6, 3.5, 0.35, 0.18); }
       return;
     }
+    if (p.ch === voiceChannel) { sing(p, cs, color, x, y, z, v); return; }
     // a rocket: higher notes fly higher, louder ones faster and with more sparks
     const pitch = Math.max(0, Math.min(1, ((p.note ?? 60) - 30) / 60));
     tmpCol.copy(color).offsetHSL((pitch - 0.5) * 0.08, 0.05, 0.05);
     const speed = 10 + 16 * pitch + 6 * v;
     spawn(x, y + 0.3, z, (Math.random() - 0.5) * 0.8, speed, (Math.random() - 0.5) * 0.8, 0.55 + 0.5 * pitch, 0.9 + v * 0.6, tmpCol, 1, 18 + 34 * v);
+  }
+
+  // the voice: no rocket but a ring of soft sparks, motes rising like breath,
+  // the cell's syllable flaring and a copy of it floating up, and the lyric line
+  function sing(p, cs, color, x, y, z, v) {
+    if (cs) cs.flare = 1;
+    for (let k = 0; k < 22; k++) {
+      const th = (k / 22) * Math.PI * 2 + Math.random() * 0.2, s = 2.2 + Math.random() * 1.2;
+      tmpCol.copy(color).offsetHSL(0, 0, 0.1 + Math.random() * 0.15);
+      spawn(x + Math.cos(th) * 0.9, y + 0.1, z + Math.sin(th) * 0.9, Math.cos(th) * s, 0.6 + Math.random() * 0.6, Math.sin(th) * s, 0.7 + Math.random() * 0.3, 0.26, tmpCol, 2);
+    }
+    for (let k = 0; k < 10; k++) {
+      tmpCol.copy(color).lerp(new Color('#ffffff'), 0.4);
+      spawn(x + (Math.random() - 0.5) * 0.9, y + 0.3, z + (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.3, 1.6 + Math.random() * 1.6, (Math.random() - 0.5) * 0.3, 1.2 + Math.random() * 0.6, 0.3 + v * 0.2, tmpCol, 2);
+    }
+    const text = showSyl(p.syl);
+    if (!text) return;
+    const f = floats[floatNext]; floatNext = (floatNext + 1) % floats.length;
+    if (f) {
+      f.el.textContent = text;
+      f.el.style.setProperty('--c', `#${color.getHexString()}`);
+      Object.assign(f, { born: performance.now() / 1000, life: 1.4, x, y: y + 0.6, z });
+    }
+    addLyric(p.syl, color);
+  }
+
+  // the lyric line: the syllables as they are sung, the newest lit; a pause or
+  // a full line starts a new one, and it fades out when the voice rests
+  let lyricLast = -9, lyricLen = 0, lyricNow = null, lyricFade = 0, lyricJoin = false;
+  function addLyric(raw, color) {
+    const t = performance.now() / 1000;
+    const inner = /^-/.test(String(raw || '').trim()) || lyricJoin;   // "-ven", or after "sae-"
+    lyricJoin = /-$/.test(String(raw || '').trim());
+    const text = showSyl(raw);
+    if (t - lyricLast > 1.6 || (lyricLen + text.length > 44 && !inner)) { lyricsEl.replaceChildren(); lyricLen = 0; lyricNow = null; }
+    lyricNow?.classList.remove('now');
+    const el = document.createElement('span');
+    el.className = 'now';
+    el.textContent = (lyricLen && !inner ? ' ' : '') + text;
+    el.style.setProperty('--c', `#${color.getHexString()}`);
+    lyricsEl.append(el);
+    lyricNow = el; lyricLen += el.textContent.length; lyricLast = t;
+    lyricsEl.classList.add('on');
+    clearTimeout(lyricFade);
+    lyricFade = setTimeout(() => lyricsEl.classList.remove('on'), 4000);
+  }
+  function clearLyrics() {
+    clearTimeout(lyricFade);
+    lyricsEl.classList.remove('on'); lyricsEl.replaceChildren(); lyricLen = 0; lyricNow = null; lyricLast = -9; lyricJoin = false;
+  }
+
+  // the syllables float in 3D: HTML labels placed where their cell is on screen
+  const proj = new Vector3();
+  function placeWords(dt) {
+    const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
+    const put = (el, x, y, z, scale, alpha) => {
+      proj.set(x, y, z);
+      const dist = proj.distanceTo(camera.position);
+      proj.project(camera);
+      if (proj.z > 1 || alpha < 0.01 || Math.abs(proj.x) > 1.3 || Math.abs(proj.y) > 1.3) { el.style.opacity = 0; return; }
+      const sc = Math.max(0.7, Math.min(1.7, 18 / dist)) * scale;
+      el.style.transform = `translate3d(${((proj.x + 1) / 2 * w).toFixed(1)}px,${((1 - proj.y) / 2 * h).toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(3)})`;
+      el.style.opacity = alpha.toFixed(3);
+    };
+    for (const cs of cellState) {
+      cs.flare *= Math.exp(-dt * 2.6);
+      if (cs.label) put(cs.label, cs.x, cs.h + 0.35, cs.z, 1 + cs.flare * 0.8, 0.32 + cs.flare * 0.68);
+      cs.label?.classList.toggle('lit', cs.flare > 0.25);
+    }
+    for (const f of floats) {
+      const u = (now - f.born) / f.life;   // real time, so a slow frame rate doesn't keep them longer
+      if (u >= 1 || u < 0) { if (f.el.style.opacity !== '0') f.el.style.opacity = 0; continue; }
+      put(f.el, f.x, f.y + u * 2.6, f.z, 1.4 + u * 0.5, (1 - u) * (1 - u) * (u < 0.08 ? u / 0.08 : 1));
+    }
   }
 
   // ---- loop ------------------------------------------------------------------------------------
@@ -554,14 +677,21 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
       rims.setMatrixAt(i, dummy.matrix);
       dummy.position.y = cs.h + 0.003; dummy.updateMatrix();
       caps.setMatrixAt(i, dummy.matrix);
-      tmpCol.copy(cs.color).multiplyScalar(0.12 + cs.glow * 0.35);
+      tmpCol.copy(cs.color).multiplyScalar((cs.voice ? 0.2 : 0.12) + cs.glow * 0.35 + cs.flare * 0.3);
       pillars.setColorAt(i, tmpCol);
-      tmpCol.copy(cs.color).multiplyScalar((cs.start ? 1.1 : 0.55) * (0.75 + pulse) + cs.glow * 1.3);
+      tmpCol.copy(cs.color).multiplyScalar((cs.start ? 1.1 : cs.voice ? 0.85 : 0.55) * (0.75 + pulse) + cs.glow * 1.3 + cs.flare * 0.8);
       rims.setColorAt(i, tmpCol);
-      tmpCol.copy(cs.color).multiplyScalar(0.04 + cs.glow * 0.9 + (cs.start ? 0.18 : 0));
+      tmpCol.copy(cs.color).multiplyScalar(0.04 + cs.glow * 0.9 + (cs.start ? 0.18 : cs.voice ? 0.22 : 0) + cs.flare * 0.6);
       caps.setColorAt(i, tmpCol);
+      if (cs.voice) {
+        const breathe = 0.5 + 0.5 * Math.sin(now * 1.6 + cs.x * 0.7 + cs.z * 0.5);
+        dummy.position.set(cs.x, 0.02, cs.z); dummy.scale.setScalar(1 + cs.flare * 0.35); dummy.updateMatrix();
+        tmpCol.copy(cs.color).multiplyScalar(0.35 + 0.15 * breathe + pulse * 0.3 + cs.flare * 1.6);
+      } else { dummy.position.set(cs.x, -1, cs.z); dummy.scale.setScalar(0.0001); dummy.updateMatrix(); tmpCol.setRGB(0, 0, 0); }
+      halos.setMatrixAt(i, dummy.matrix);
+      halos.setColorAt(i, tmpCol);
     }
-    for (const m of [pillars, rims, caps]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    for (const m of [pillars, rims, caps, halos]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
 
     // orbs hop between cells
     for (const [id, o] of orbs) {
@@ -620,6 +750,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
     bloom.strength = 0.1 + level * 0.15 + kick * 0.05;
     direct(dt);
     composer.render(dt);
+    placeWords(dt);
   }
 
   // ---- size, controls -------------------------------------------------------------------------
@@ -677,6 +808,7 @@ export function createShow({ root, getCells, cellColor, getAnalyser, getSourceAn
       root.classList.remove('started', 'idle');
       for (const o of orbs.values()) o.m.visible = false;
       orbs.clear();
+      clearLyrics();
       if (document.fullscreenElement === root) document.exitFullscreen?.();
     },
     isOpen: () => open,
