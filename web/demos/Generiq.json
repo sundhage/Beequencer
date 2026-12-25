@@ -25,6 +25,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -55,7 +58,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -74,6 +81,9 @@
       "vel": 100,
       "gate": 88,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -104,7 +114,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -123,6 +137,9 @@
       "vel": 100,
       "gate": 28,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -153,7 +170,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -172,6 +193,9 @@
       "vel": 100,
       "gate": 79,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -202,7 +226,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -221,6 +249,9 @@
       "vel": 100,
       "gate": 82,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -251,7 +282,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -2,
@@ -270,6 +305,9 @@
       "vel": 100,
       "gate": 82,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -300,7 +338,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -1,
@@ -319,6 +361,9 @@
       "vel": 100,
       "gate": 27,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -349,7 +394,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 0,
@@ -368,6 +417,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -398,7 +450,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -1,
@@ -417,6 +473,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -447,7 +506,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -2,
@@ -466,6 +529,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -496,7 +562,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -515,6 +585,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -545,7 +618,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -564,6 +641,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -594,7 +674,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -613,6 +697,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -643,7 +730,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -662,6 +753,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -692,7 +786,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -7,
@@ -711,6 +809,9 @@
       "vel": 100,
       "gate": 78,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -741,7 +842,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -8,
@@ -760,6 +865,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -790,7 +898,11 @@
       ],
       "start": true,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -2,
@@ -809,6 +921,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -839,7 +954,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -858,6 +977,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -888,7 +1010,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -907,6 +1033,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -937,7 +1066,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -956,6 +1089,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -986,7 +1122,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -1005,6 +1145,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1035,7 +1178,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -7,
@@ -1054,6 +1201,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1084,7 +1234,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -8,
@@ -1103,6 +1257,9 @@
       "vel": 100,
       "gate": 78,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1136,7 +1293,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -7,
@@ -1155,6 +1316,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1185,7 +1349,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -1204,6 +1372,9 @@
       "vel": 100,
       "gate": 88,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1234,7 +1405,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -1253,6 +1428,9 @@
       "vel": 100,
       "gate": 28,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1283,7 +1461,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -1302,6 +1484,9 @@
       "vel": 100,
       "gate": 79,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1332,7 +1517,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -1351,6 +1540,9 @@
       "vel": 100,
       "gate": 82,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1381,7 +1573,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -2,
@@ -1400,6 +1596,9 @@
       "vel": 100,
       "gate": 82,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1430,7 +1629,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -1,
@@ -1449,6 +1652,9 @@
       "vel": 100,
       "gate": 27,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1479,7 +1685,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -8,
@@ -1498,6 +1708,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1528,7 +1741,11 @@
       ],
       "start": true,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -1,
@@ -1547,6 +1764,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1577,7 +1797,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -8,
@@ -1596,6 +1820,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1626,7 +1853,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -7,
@@ -1645,6 +1876,9 @@
       "vel": 100,
       "gate": 88,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1675,7 +1909,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -1694,6 +1932,9 @@
       "vel": 100,
       "gate": 28,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1724,7 +1965,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -1743,6 +1988,9 @@
       "vel": 100,
       "gate": 79,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1773,7 +2021,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -1792,6 +2044,9 @@
       "vel": 100,
       "gate": 82,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1822,7 +2077,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -1841,6 +2100,9 @@
       "vel": 100,
       "gate": 82,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1871,7 +2133,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -2,
@@ -1890,6 +2156,9 @@
       "vel": 100,
       "gate": 27,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1920,7 +2189,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -9,
@@ -1939,6 +2212,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -1969,7 +2245,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 2,
@@ -1988,6 +2268,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 480,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2018,7 +2301,11 @@
       ],
       "start": true,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 3,
@@ -2037,6 +2324,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2070,7 +2360,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 4,
@@ -2089,6 +2383,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "fork",
@@ -2119,7 +2416,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 4,
@@ -2138,6 +2439,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2168,7 +2472,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 3,
@@ -2187,6 +2495,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 480,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2217,7 +2528,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 2,
@@ -2236,6 +2551,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 480,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2266,7 +2584,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 1,
@@ -2285,6 +2607,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 480,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2315,7 +2640,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 1,
@@ -2334,6 +2663,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 720,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2364,7 +2696,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 1,
@@ -2383,6 +2719,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "fork",
@@ -2413,7 +2752,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 2,
@@ -2432,6 +2775,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 480,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2462,7 +2808,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 5,
@@ -2481,6 +2831,9 @@
       "vel": 77,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2511,7 +2864,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 5,
@@ -2530,6 +2887,9 @@
       "vel": 67,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2560,7 +2920,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 6,
@@ -2579,6 +2943,9 @@
       "vel": 37,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2609,7 +2976,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 6,
@@ -2628,6 +2999,9 @@
       "vel": 8,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2658,7 +3032,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 1,
@@ -2677,6 +3055,9 @@
       "vel": 60,
       "gate": 18,
       "dur": 120,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2707,7 +3088,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 2,
@@ -2726,6 +3111,9 @@
       "vel": 34,
       "gate": 18,
       "dur": 120,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2756,7 +3144,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 2,
@@ -2775,6 +3167,9 @@
       "vel": 23,
       "gate": 18,
       "dur": 120,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2805,7 +3200,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 3,
@@ -2824,6 +3223,9 @@
       "vel": 9,
       "gate": 18,
       "dur": 120,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2854,7 +3256,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 3,
@@ -2873,6 +3279,9 @@
       "vel": 2,
       "gate": 18,
       "dur": 120,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2903,7 +3312,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": 3,
@@ -2922,6 +3335,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -2952,7 +3368,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -15,
@@ -2971,6 +3391,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 480,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3003,7 +3426,11 @@
       "params": [],
       "drums": [
         "kick"
-      ]
+      ],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -14,
@@ -3022,6 +3449,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3052,7 +3482,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -15,
@@ -3071,6 +3505,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 960,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3101,211 +3538,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
-    },
-    {
-      "q": -12,
-      "r": 8,
-      "pitch": "rel",
-      "step": 0,
-      "note": 60,
-      "rest": false,
-      "hold": false,
-      "root": 57,
-      "scale": "minpenta",
-      "setScale": false,
-      "life": 0,
-      "setLife": false,
-      "channel": 10,
-      "vel": 62,
-      "gate": 80,
-      "dur": 240,
-      "velRel": false,
-      "velStep": 0,
-      "mode": "cycle",
-      "exits": [
-        true,
-        false,
-        false,
-        false,
-        false,
-        false
-      ],
-      "weights": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "order": [],
-      "repeats": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "start": true,
-      "params": [],
-      "drums": [
-        "chh"
-      ]
-    },
-    {
-      "q": -11,
-      "r": 8,
-      "pitch": "rel",
-      "step": 0,
-      "note": 60,
-      "rest": false,
-      "hold": false,
-      "root": 57,
-      "scale": "minpenta",
-      "setScale": false,
-      "life": 0,
-      "setLife": false,
-      "channel": 10,
-      "vel": 28,
-      "gate": 80,
-      "dur": 240,
-      "velRel": false,
-      "velStep": 0,
-      "mode": "cycle",
-      "exits": [
-        false,
-        false,
-        false,
-        false,
-        false,
-        true
-      ],
-      "weights": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "order": [],
-      "repeats": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "start": false,
-      "params": [],
-      "drums": [
-        "chh"
-      ]
-    },
-    {
-      "q": -11,
-      "r": 9,
-      "pitch": "rel",
-      "step": 0,
-      "note": 60,
-      "rest": false,
-      "hold": false,
-      "root": 57,
-      "scale": "minpenta",
-      "setScale": false,
-      "life": 0,
-      "setLife": false,
-      "channel": 10,
-      "vel": 100,
-      "gate": 80,
-      "dur": 240,
-      "velRel": false,
-      "velStep": 0,
-      "mode": "cycle",
-      "exits": [
-        false,
-        false,
-        false,
-        true,
-        false,
-        false
-      ],
-      "weights": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "order": [],
-      "repeats": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "start": false,
-      "params": [],
-      "drums": [
-        "chh"
-      ]
-    },
-    {
-      "q": -12,
-      "r": 9,
-      "pitch": "rel",
-      "step": 0,
-      "note": 60,
-      "rest": false,
-      "hold": false,
-      "root": 57,
-      "scale": "minpenta",
-      "setScale": false,
-      "life": 0,
-      "setLife": false,
-      "channel": 10,
-      "vel": 32,
-      "gate": 80,
-      "dur": 240,
-      "velRel": false,
-      "velStep": 0,
-      "mode": "cycle",
-      "exits": [
-        false,
-        false,
-        true,
-        false,
-        false,
-        false
-      ],
-      "weights": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "order": [],
-      "repeats": [
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
-      "start": false,
-      "params": [],
-      "drums": [
-        "chh"
-      ]
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -18,
@@ -3324,6 +3561,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3354,7 +3594,11 @@
       ],
       "start": true,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -19,
@@ -3373,6 +3617,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3405,7 +3652,11 @@
       "params": [],
       "drums": [
         "snare"
-      ]
+      ],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -17,
@@ -3424,6 +3675,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3454,7 +3708,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -17,
@@ -3473,6 +3731,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3503,7 +3764,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -18,
@@ -3522,6 +3787,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3552,7 +3820,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -20,
@@ -3571,6 +3843,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3601,7 +3876,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -20,
@@ -3620,6 +3899,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3650,7 +3932,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -19,
@@ -3669,6 +3955,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "fork",
@@ -3699,7 +3988,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -18,
@@ -3718,6 +4011,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3751,7 +4047,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -17,
@@ -3770,6 +4070,9 @@
       "vel": 73,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3802,7 +4105,11 @@
       "params": [],
       "drums": [
         "snare"
-      ]
+      ],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -17,
@@ -3821,6 +4128,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3851,7 +4161,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -11,
@@ -3870,6 +4184,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3908,7 +4225,11 @@
           "rel": false
         }
       ],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -10,
@@ -3927,6 +4248,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -3965,7 +4289,11 @@
           "rel": false
         }
       ],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -11,
@@ -3984,6 +4312,9 @@
       "vel": 100,
       "gate": 80,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4022,7 +4353,11 @@
           "rel": false
         }
       ],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -9,
@@ -4041,6 +4376,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4071,7 +4409,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -8,
@@ -4090,6 +4432,9 @@
       "vel": 100,
       "gate": 88,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4120,7 +4465,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -7,
@@ -4139,6 +4488,9 @@
       "vel": 100,
       "gate": 28,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4169,7 +4521,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -4188,6 +4544,9 @@
       "vel": 100,
       "gate": 79,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4218,7 +4577,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -4237,6 +4600,9 @@
       "vel": 100,
       "gate": 82,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4267,7 +4633,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -4286,6 +4656,9 @@
       "vel": 100,
       "gate": 82,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4316,7 +4689,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -4335,6 +4712,9 @@
       "vel": 100,
       "gate": 27,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4365,7 +4745,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -2,
@@ -4384,6 +4768,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4414,7 +4801,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -4433,6 +4824,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4463,7 +4857,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -4482,6 +4880,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4512,7 +4913,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -4531,6 +4936,9 @@
       "vel": 100,
       "gate": 77,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4561,7 +4969,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -4580,6 +4992,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4610,7 +5025,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -7,
@@ -4629,6 +5048,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4659,7 +5081,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -8,
@@ -4678,6 +5104,9 @@
       "vel": 100,
       "gate": 16,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4708,7 +5137,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -9,
@@ -4727,6 +5160,9 @@
       "vel": 100,
       "gate": 78,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4757,7 +5193,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -10,
@@ -4776,6 +5216,9 @@
       "vel": 100,
       "gate": 20,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4806,7 +5249,11 @@
       ],
       "start": true,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -16,
@@ -4825,6 +5272,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4855,7 +5305,11 @@
       ],
       "start": true,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -15,
@@ -4874,6 +5328,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4904,7 +5361,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -14,
@@ -4923,6 +5384,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -4953,7 +5417,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -13,
@@ -4972,6 +5440,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5002,7 +5473,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -12,
@@ -5021,6 +5496,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5051,7 +5529,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -11,
@@ -5070,6 +5552,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5100,7 +5585,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -10,
@@ -5119,6 +5608,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5149,7 +5641,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -9,
@@ -5168,6 +5664,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5198,7 +5697,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -8,
@@ -5217,6 +5720,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5247,7 +5753,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -7,
@@ -5266,6 +5776,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5296,7 +5809,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -5315,6 +5832,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5345,7 +5865,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -5364,6 +5888,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5394,7 +5921,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -5413,6 +5944,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5443,7 +5977,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -5462,6 +6000,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5492,7 +6033,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -2,
@@ -5511,6 +6056,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5541,7 +6089,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -1,
@@ -5560,6 +6112,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5590,7 +6145,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -2,
@@ -5609,6 +6168,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5639,7 +6201,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -3,
@@ -5658,6 +6224,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5688,7 +6257,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -4,
@@ -5707,6 +6280,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5737,7 +6313,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -5,
@@ -5756,6 +6336,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5786,7 +6369,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -6,
@@ -5805,6 +6392,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5835,7 +6425,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -7,
@@ -5854,6 +6448,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5884,7 +6481,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -8,
@@ -5903,6 +6504,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5933,7 +6537,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -9,
@@ -5952,6 +6560,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -5982,7 +6593,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -13,
@@ -6001,6 +6616,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6031,7 +6649,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -12,
@@ -6050,6 +6672,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6080,7 +6705,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -11,
@@ -6099,6 +6728,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6129,7 +6761,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -10,
@@ -6148,6 +6784,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6178,7 +6817,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -17,
@@ -6197,6 +6840,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6227,7 +6873,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -16,
@@ -6246,6 +6896,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6276,7 +6929,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -15,
@@ -6295,6 +6952,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6325,7 +6985,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -14,
@@ -6344,6 +7008,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6374,7 +7041,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -14,
@@ -6393,6 +7064,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 120,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6423,7 +7097,11 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     },
     {
       "q": -15,
@@ -6442,6 +7120,9 @@
       "vel": 100,
       "gate": 18,
       "dur": 120,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
       "velRel": false,
       "velStep": 0,
       "mode": "cycle",
@@ -6472,7 +7153,635 @@
       ],
       "start": false,
       "params": [],
-      "drums": []
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -14,
+      "r": 6,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": true,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 4,
+      "vel": 100,
+      "gate": 80,
+      "dur": 3840,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": true,
+      "params": [],
+      "drums": [],
+      "syl": "",
+      "emitEvery": 7680,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -13,
+      "r": 6,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": true,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 4,
+      "vel": 100,
+      "gate": 80,
+      "dur": 1920,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -12,
+      "r": 6,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": true,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 4,
+      "vel": 100,
+      "gate": 80,
+      "dur": 960,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -11,
+      "r": 6,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": true,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 4,
+      "vel": 100,
+      "gate": 80,
+      "dur": 720,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -12,
+      "r": 7,
+      "pitch": "rel",
+      "step": -1,
+      "note": 60,
+      "rest": false,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 4,
+      "vel": 100,
+      "gate": 100,
+      "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        false,
+        true,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [],
+      "syl": "ge-",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -13,
+      "r": 7,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": false,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 4,
+      "vel": 112,
+      "gate": 100,
+      "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        false,
+        true,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [],
+      "syl": "ne-",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -14,
+      "r": 7,
+      "pitch": "rel",
+      "step": 1,
+      "note": 60,
+      "rest": false,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 4,
+      "vel": 119,
+      "gate": 100,
+      "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [],
+      "syl": "ric",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -13,
+      "r": 10,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": false,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 10,
+      "vel": 62,
+      "gate": 80,
+      "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": true,
+      "params": [],
+      "drums": [
+        "chh"
+      ],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -12,
+      "r": 10,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": false,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 10,
+      "vel": 28,
+      "gate": 80,
+      "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        true
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [
+        "chh"
+      ],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -12,
+      "r": 11,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": false,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 10,
+      "vel": 100,
+      "gate": 80,
+      "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        false,
+        true,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [
+        "chh"
+      ],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
+    },
+    {
+      "q": -13,
+      "r": 11,
+      "pitch": "rel",
+      "step": 0,
+      "note": 60,
+      "rest": false,
+      "hold": false,
+      "root": 57,
+      "scale": "minpenta",
+      "setScale": false,
+      "life": 0,
+      "setLife": false,
+      "channel": 10,
+      "vel": 32,
+      "gate": 80,
+      "dur": 240,
+      "durMode": "note",
+      "durMs": 250,
+      "durRel": 0,
+      "velRel": false,
+      "velStep": 0,
+      "mode": "cycle",
+      "exits": [
+        false,
+        false,
+        true,
+        false,
+        false,
+        false
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "order": [],
+      "repeats": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "start": false,
+      "params": [],
+      "drums": [
+        "chh"
+      ],
+      "syl": "",
+      "emitEvery": 0,
+      "emitCount": 0,
+      "ph": ""
     }
   ],
   "synths": {
@@ -6536,7 +7845,7 @@
         "subLevel": 0.25,
         "noiseLevel": 0.45,
         "filterType": "lowpass",
-        "cutoff": 9080,
+        "cutoff": 859,
         "resonance": 1,
         "envAmount": 2.3,
         "keyTrack": 0,
@@ -6673,6 +7982,34 @@
     "kitVolume": 0.8,
     "kitReverb": 0,
     "kitDelay": 0,
+    "voice": {
+      "human": 0,
+      "gender": 0.39,
+      "breath": 0.51,
+      "vibratoDepth": 25,
+      "vibratoRate": 5.2,
+      "choir": 1,
+      "detune": 12,
+      "attack": 0.00547,
+      "release": 0.0282,
+      "glide": 0,
+      "consonants": 0.75,
+      "brightness": 0.7,
+      "level": 1.83,
+      "pan": 0,
+      "reverbSend": 0.59,
+      "delaySend": 0,
+      "legato": 1,
+      "autoLead": 1,
+      "lead": 0,
+      "softCons": 0.63,
+      "hardTransient": 1.53,
+      "softTransient": 1,
+      "hiss": 0.55,
+      "consLength": 0.69,
+      "octave": 0,
+      "preset": "Singer (edited)"
+    },
     "fx": {
       "reverbSize": 1.5,
       "reverbDamp": 6000,
@@ -6686,9 +8023,9 @@
     }
   },
   "view": {
-    "cx": -236.42493523315176,
+    "cx": -218.23840175367854,
     "cy": 535.5,
-    "zoom": 0.5365885267380868,
+    "zoom": 0.423712342079689,
     "hex": 42
   }
 }
